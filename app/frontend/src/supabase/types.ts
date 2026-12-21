@@ -1,4 +1,8 @@
-export type Platform = 'telegram' | 'max'
+// ============================================
+// Старые типы (для обратной совместимости)
+// ============================================
+
+export type LegacyPlatform = 'telegram' | 'max'
 
 export type UserRole = 'user' | 'admin'
 
@@ -8,7 +12,7 @@ export type PostType = 'suggestion' | 'bug'
 
 export interface SupabaseUser {
   id: string
-  platform: Platform
+  platform: LegacyPlatform
   external_id: string
   username: string | null
   first_name: string
@@ -61,10 +65,17 @@ export interface Comment {
   }
 }
 
+// ============================================
+// Новые типы для initiatives
+// ============================================
+
+export type InitiativeTrack = 'routes' | 'blagoustroystvo' | 'events' | 'infopolicy'
+export type InitiativePlatform = 'web' | 'telegram' | 'max'
+
 export interface AuthResponse {
   user_id: string
   external_id: string
-  platform: Platform
+  platform: LegacyPlatform
   username: string | null
   first_name: string
   last_name: string | null

@@ -150,6 +150,7 @@ export function getUser(): {
 
 /**
  * Возвращает start_param из initData (для диплинков).
+ * Парсит формат: init_<id>, idea_<id>, или просто <id>
  */
 export function getStartParam(): string | undefined {
   const tgParam = window.Telegram?.WebApp?.initDataUnsafe?.start_param
@@ -157,6 +158,27 @@ export function getStartParam(): string | undefined {
   const maxParam = window.WebApp?.initDataUnsafe?.start_param
   if (maxParam) return maxParam
   return undefined
+}
+
+/**
+ * Парсит start_param в ID инициативы.
+ * Поддерживаемые форматы:
+ *   - init_<id>
+ *   - idea_<id>
+ *   - просто <id> (число)
+ */
+export function parseDeepLink(startParam: string | undefined): number | null {
+  if (!startParam) return null
+
+  // Формат: init_<id> или idea_<id>
+  const match = startParam.match(/^(?:init|idea)_(\d+)$/i)
+  if (match) return parseInt(match[1], 10)
+
+  // Просто числовой id
+  const num = parseInt(startParam, 10)
+  if (!isNaN(num) && num > 0) return num
+
+  return null
 }
 
 // ---------- BackButton ----------
@@ -243,6 +265,15 @@ export function sharePost(text: string, link: string): void {
     const tgLink = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`
     window.Telegram.WebApp.openTelegramLink?.(tgLink)
   }
+}
+
+/**
+ * Поделиться инициативой с поддержкой диплинков.
+ * Формат диплинка: ?startapp=init_<id>
+ */
+export function shareInitiative(text: string, initiativeId: number): void {
+  const link = `${window.location.origin}${window.location.pathname}#/post/${initiativeId}?startapp=init_${initiativeId}`
+  sharePost(text, link)
 }
 
 // ---------- Closing confirmation ----------

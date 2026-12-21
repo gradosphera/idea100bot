@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import type { AuthResponse } from '../supabase/types'
 import { Avatar } from '../components/Avatar'
 import { Board } from '../features/board/Board'
-import { PostWizard } from '../features/board/PostWizard'
+import { InitiativeWizard } from '../features/board/InitiativeWizard'
 import { ProfilePage } from '../features/profile/ProfilePage'
 import { useExperimentalFeatures } from './experimental-features'
 import { haptic } from '../platform/platformBridge'
@@ -55,7 +55,7 @@ export function Main({
       </div>
 
       {creating && (
-        <PostWizard
+        <InitiativeWizard
           user={user}
           onClose={() => setCreating(false)}
           onCreated={handleCreated}

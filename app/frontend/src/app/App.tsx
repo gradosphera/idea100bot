@@ -1,11 +1,12 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
-import { HashRouter, Routes, Route, Navigate, useParams } from 'react-router-dom'
+import { HashRouter, Routes, Route, Navigate, useParams, useNavigate } from 'react-router-dom'
 import type { AuthResponse } from '../supabase/types'
 import { AppErrorBoundary } from './ErrorBoundary'
 import { Main } from './Main'
 import { PostDetail } from '../features/board/PostDetail'
-import { PostWizard } from '../features/board/PostWizard'
+import { InitiativeWizard } from '../features/board/InitiativeWizard'
 import { ProfilePage } from '../features/profile/ProfilePage'
+import { parseDeepLink, getStartParam } from '../platform/platformBridge'
 
 function PostDetailRoute({
   miniAppURL,
@@ -19,8 +20,8 @@ function PostDetailRoute({
   const { id } = useParams<{ id: string }>()
   if (!id) return null
   return (
-    <PostDetail
-      postId={id}
+    <InitiativeDetail
+      initiativeId={parseInt(id, 10)}
       miniAppURL={miniAppURL}
       user={user}
       adminModeEnabled={isAdmin}
@@ -49,6 +50,15 @@ export function App({ session }: { session: AuthResponse }) {
   const handleDone = useCallback(() => {
     localStorage.setItem('idea100_onboarded', '1')
     setShowWelcome(false)
+  }, [])
+
+  // Обработка диплинков при загрузке
+  useEffect(() => {
+    const startParam = getStartParam()
+    const initiativeId = parseDeepLink(startParam)
+    if (initiativeId) {
+      window.location.hash = `post/${initiativeId}`
+    }
   }, [])
 
   // Если онбординг ещё не пройден
@@ -84,16 +94,16 @@ export function App({ session }: { session: AuthResponse }) {
               />
             }
           />
-          <Route
-            path="/create"
-            element={
-              <PostWizard
-                user={session}
-                onClose={() => window.location.hash = ''}
-                onCreated={() => window.location.hash = ''}
-              />
-            }
-          />
+            <Route
+              path="/create"
+              element={
+                <InitiativeWizard
+                  user={session}
+                  onClose={() => window.location.hash = ''}
+                  onCreated={() => window.location.hash = ''}
+                />
+              }
+            />
           <Route
             path="/profile"
             element={

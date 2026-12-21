@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { useTonWallet } from '@tonconnect/ui-react'
 import type { AuthResponse } from '../../supabase/types'
+import { TonWalletSection } from './TonWalletSection'
 import { Avatar } from '../../components/Avatar'
 import './ProfilePage.css'
 
@@ -15,6 +17,8 @@ export function ProfilePage({
 }) {
   const [sheet, setSheet] = useState<'experimental' | null>(null)
   const [termsOpen, setTermsOpen] = useState(false)
+  const wallet = useTonWallet()
+  const [updatedUser, setUpdatedUser] = useState<AuthResponse>(user)
 
   if (termsOpen) {
     return <TermsScreen onClose={() => setTermsOpen(false)} />
@@ -61,6 +65,12 @@ export function ProfilePage({
           <span className="nav-row__chevron">›</span>
         </div>
       </section>
+
+      <TonWalletSection
+        userId={updatedUser.user_id}
+        user={updatedUser as any}
+        onWalletConnected={(u) => setUpdatedUser(u as AuthResponse)}
+      />
 
       <section className="section-card profile__links">
         <div className="nav-row nav-row--link" onClick={() => setTermsOpen(true)}>

@@ -1,0 +1,256 @@
+import { useCallback, useEffect, useState } from 'react'
+import { getInitiative, toggleVote, type Initiative, type InitiativeComment } from '../../supabase/initiatives'
+import type { AuthResponse } from '../../supabase/types'
+import { haptic, backButton, sharePost } from '../../platform/platformBridge'
+import { CommentCard } from './CommentCard'
+import { CommentComposer } from './CommentComposer'
+import { getTrackLabel, getTrackIcon, getTrackColor, quarterToLabel, quarterToRange } from '../../config/tracks'
+
+export function InitiativeDetail({
+  initiativeId,
+  miniAppURL,
+  user,
+  adminModeEnabled,
+  onClose,
+}: {
+  initiativeId: number
+  miniAppURL: string
+  user: AuthResponse
+  adminModeEnabled: boolean
+  onClose: () => void
+}) {
+  const [initiative, setInitiative] = useState<Initiative | null>(null)
+  const [comments, setComments] = useState<InitiativeComment[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [voting, setVoting] = useState(false)
+
+  const loadInitiative = useCallback(async () => {
+    try {
+      setLoading(true)
+      setError(null)
+      const result = await getInitiative(initiativeId)
+      setInitiative(result.initiative)
+      setComments(result.comments)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Ошибка загрузки')
+    } finally {
+      setLoading(false)
+    }
+  }, [initiativeId])
+
+  useEffect(() => {
+    loadInitiative()
+  }, [loadInitiative])
+
+  useEffect(() => {
+    document.documentElement.classList.add('modal-open')
+    backButton.show()
+    backButton.onClick(onClose)
+    return () => {
+      document.documentElement.classList.remove('modal-open')
+      backButton.offClick(onClose)
+      backButton.hide()
+    }
+  }, [onClose])
+
+  const handleVote = useCallback(async () => {
+    if (!initiative || voting) return
+    setVoting(true)
+    try {
+      await toggleVote(initiative.id, user.user_id, 'telegram')
+      await loadInitiative()
+      haptic.notification('success')
+    } catch {
+      haptic.notification('error')
+    } finally {
+      setVoting(false)
+    }
+  }, [initiative, user.user_id, voting, loadInitiative])
+
+  const handleShare = useCallback(() => {
+    if (!initiative) return
+    const link = `${miniAppURL}#/post/${initiative.id}`
+    sharePost(initiative.title, link)
+    haptic.notification('success')
+  }, [initiative, miniAppURL])
+
+  const handleCopyLink = useCallback(async () => {
+    if (!initiative) return
+    const link = `${miniAppURL}#/post/${initiative.id}`
+    try {
+      await navigator.clipboard.writeText(link)
+      haptic.notification('success')
+    } catch {
+      haptic.notification('error')
+    }
+  }, [initiative, miniAppURL])
+
+  const trackLabel = initiative ? getTrackLabel(initiative.track) : ''
+  const trackIcon = initiative ? getTrackIcon(initiative.track) : ''
+  const trackColor = initiative ? getTrackColor(initiative.track) : '#1a237e'
+
+  // Парсим локацию и аудиторию
+  const parts = initiative?.location_audience.split(' — ') || []
+  const location = parts[0] || ''
+  const audience = parts[1] || null
+
+  if (error) {
+    return (
+      <div className="post-detail">
+        <div className="post-detail__scroll">
+          <div className="board-state">
+            <p>{error}</p>
+            <button type="button" onClick={loadInitiative}>
+              Повторить
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (loading || !initiative) {
+    return (
+      <div className="post-detail">
+        <div className="post-detail__scroll">
+          <div className="detail-skeleton" role="status" aria-label="Загрузка" />
+        </div>
+      </div>
+    )
+  }
+
+  const stageLabels: Record<string, string> = {
+    pre_forum: 'До форума',
+    forum_offline: 'Очный форум',
+    post_forum: 'После форума',
+  }
+
+  return (
+    <div className="post-detail">
+      <div className="post-detail__scroll">
+        <div className="post-detail__content">
+          <h1>{initiative.title}</h1>
+
+          <p className="post-detail__author">
+            {stageLabels[initiative.stage] || initiative.stage} · {new Intl.DateTimeFormat('ru-RU', {
+              month: 'short',
+              day: 'numeric',
+              year: 'numeric',
+            }).format(new Date(initiative.created_at))}
+          </p>
+
+          <div className="post-detail__tags">
+            <span
+              className={`post-detail__status post-detail__status--approved`}
+              style={{ backgroundColor: trackColor + '20', color: trackColor }}
+            >
+              {trackIcon} {trackLabel}
+            </span>
+            <span className="post-detail__status post-detail__status--approved">
+              ✅ Одобрена
+            </span>
+          </div>
+
+          {/* Локация и аудитория */}
+          {location && (
+            <div className="post-detail__section">
+              <h2>Локация</h2>
+              <p>{location}</p>
+              {audience && <p className="post-detail__audience">{audience}</p>}
+            </div>
+          )}
+
+          {/* Ожидаемый результат */}
+          {initiative.expected_result && (
+            <div className="post-detail__section">
+              <h2>Ожидаемый результат</h2>
+              <p>{initiative.expected_result}</p>
+            </div>
+          )}
+
+          {/* Сроки */}
+          {initiative.target_quarter_start && initiative.target_quarter_end && (
+            <div className="post-detail__section">
+              <h2>Сроки</h2>
+              <p>{quarterToRange(initiative.target_quarter_start, initiative.target_quarter_end)}</p>
+            </div>
+          )}
+
+          {/* Источник */}
+          <div className="post-detail__section">
+            <h2>Источник</h2>
+            <p>
+              {initiative.platform === 'telegram' && '✈️ Telegram'}
+              {initiative.platform === 'max' && '💜 MAX'}
+              {initiative.platform === 'web' && '🌐 Сайт'}
+              {initiative.author_name && ` · ${initiative.author_name}`}
+            </p>
+          </div>
+
+          {/* Действия */}
+          <div className="post-detail__actions">
+            <button
+              type="button"
+              className={`post-detail__vote-btn ${initiative.votes_count > 0 ? 'post-detail__vote-btn--voted' : ''}`}
+              onClick={handleVote}
+              disabled={voting}
+            >
+              ▲ {initiative.votes_count}
+            </button>
+            <span className="post-detail__comment-count">💬 {initiative.comments_count}</span>
+            <button type="button" onClick={handleCopyLink}>
+              Ссылка
+            </button>
+            <button type="button" onClick={handleShare}>
+              Поделиться
+            </button>
+          </div>
+
+          {/* Комментарии */}
+          <section className="post-comments">
+            <h2>
+              Комментарии {initiative.comments_count > 0 && <span>({initiative.comments_count})</span>}
+            </h2>
+
+            {comments.length === 0 ? (
+              <p className="post-comments__empty">Комментариев пока нет</p>
+            ) : (
+              <div className="post-comments__list">
+                {comments.map((comment) => (
+                  <CommentCard
+                    key={comment.id}
+                    comment={{
+                      id: comment.id,
+                      post_id: String(comment.initiative_id),
+                      author_id: comment.author_key,
+                      author: {
+                        id: comment.author_key,
+                        first_name: comment.author_name,
+                        username: null,
+                        photo_url: null,
+                      },
+                      body: comment.body,
+                      is_official: comment.is_official,
+                      created_at: comment.created_at,
+                    }}
+                    contentID={String(initiative.id)}
+                    adminModeEnabled={adminModeEnabled}
+                    own={comment.author_key === user.user_id}
+                    onDelete={() => loadInitiative()}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      </div>
+
+      <CommentComposer
+        postId={String(initiative.id)}
+        userId={user.user_id}
+        onSend={() => loadInitiative()}
+      />
+    </div>
+  )
+}

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AuthResponse } from '../../supabase/types'
-import { listPosts, type Post } from '../../supabase/content'
-import { PostCard } from './PostCard'
-import { PostDetail } from './PostDetail'
+import { listInitiatives, type Initiative } from '../../supabase/initiatives'
+import type { InitiativeTrack } from '../../supabase/initiatives'
+import { InitiativeCard } from './InitiativeCard'
+import { InitiativeDetail } from './InitiativeDetail'
 import './board.css'
 
 export function Board({
@@ -18,12 +19,12 @@ export function Board({
   adminModeEnabled: boolean
   onCreate: () => void
 }) {
-  const [posts, setPosts] = useState<Post[]>([])
+  const [initiatives, setInitiatives] = useState<Initiative[]>([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [kind, setKind] = useState<'all' | 'suggestion' | 'bug'>('all')
+  const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [track, setTrack] = useState<'all' | InitiativeTrack>('all')
   const [sort, setSort] = useState<'rating' | 'newest'>('rating')
   const [query, setQuery] = useState('')
   const [searchActive, setSearchActive] = useState(false)
@@ -31,7 +32,7 @@ export function Board({
   const [loadingMore, setLoadingMore] = useState(false)
   const boardRef = useRef<HTMLDivElement>(null)
 
-  const loadPosts = useCallback(async (cursor?: string) => {
+  const loadInitiatives = useCallback(async (cursor?: string) => {
     try {
       if (cursor) {
         setLoadingMore(true)
@@ -40,8 +41,14 @@ export function Board({
       }
       setError(null)
 
-      const result = await listPosts(kind, sort, query, 20, cursor)
-      setPosts((prev) => cursor ? [...prev, ...result.items] : result.items)
+      const result = await listInitiatives(
+        track !== 'all' ? track : undefined,
+        sort,
+        query,
+        20,
+        cursor,
+      )
+      setInitiatives((prev) => cursor ? [...prev, ...result.items] : result.items)
       setTotal(result.total)
       setNextCursor(result.next_cursor)
     } catch (err) {
@@ -50,22 +57,22 @@ export function Board({
       setLoading(false)
       setLoadingMore(false)
     }
-  }, [kind, sort, query])
+  }, [track, sort, query])
 
   useEffect(() => {
     if (active) {
-      loadPosts()
+      loadInitiatives()
     }
-  }, [active, kind, sort, query, loadPosts])
+  }, [active, track, sort, query, loadInitiatives])
 
   const loadMore = useCallback(() => {
     if (nextCursor) {
-      loadPosts(nextCursor)
+      loadInitiatives(nextCursor)
     }
-  }, [nextCursor, loadPosts])
+  }, [nextCursor, loadInitiatives])
 
-  const handleOpenCard = useCallback((post: Post) => {
-    setSelectedId(post.id)
+  const handleOpenCard = useCallback((initiative: Initiative) => {
+    setSelectedId(initiative.id)
   }, [])
 
   const handleCloseDetail = useCallback(() => {
@@ -75,16 +82,16 @@ export function Board({
   const handleSearch = useCallback((e: React.FormEvent) => {
     e.preventDefault()
     setSearchActive(true)
-    loadPosts()
-  }, [loadPosts])
+    loadInitiatives()
+  }, [loadInitiatives])
 
   const handleResetSearch = useCallback(() => {
     setQuery('')
     setSearchActive(false)
-    loadPosts()
-  }, [loadPosts])
+    loadInitiatives()
+  }, [loadInitiatives])
 
-  const selectedPost = posts.find((p) => p.id === selectedId)
+  const selectedInitiative = initiatives.find((i) => i.id === selectedId)
 
   return (
     <div className="board" ref={boardRef}>
@@ -125,25 +132,39 @@ export function Board({
 
         <div className="board-tabs">
           <button
-            className={`board-tab ${kind === 'all' ? 'board-tab--active' : ''}`}
-            onClick={() => setKind('all')}
+            className={`board-tab ${track === 'all' ? 'board-tab--active' : ''}`}
+            onClick={() => setTrack('all')}
             type="button"
           >
             Все
           </button>
           <button
-            className={`board-tab ${kind === 'suggestion' ? 'board-tab--active' : ''}`}
-            onClick={() => setKind('suggestion')}
+            className={`board-tab ${track === 'routes' ? 'board-tab--active' : ''}`}
+            onClick={() => setTrack('routes')}
             type="button"
           >
-            Предложения
+            🗺️ Маршруты
           </button>
           <button
-            className={`board-tab ${kind === 'bug' ? 'board-tab--active' : ''}`}
-            onClick={() => setKind('bug')}
+            className={`board-tab ${track === 'blagoustroystvo' ? 'board-tab--active' : ''}`}
+            onClick={() => setTrack('blagoustroystvo')}
             type="button"
           >
-            Баги
+            🌳 Благоустройство
+          </button>
+          <button
+            className={`board-tab ${track === 'events' ? 'board-tab--active' : ''}`}
+            onClick={() => setTrack('events')}
+            type="button"
+          >
+            🎉 События
+          </button>
+          <button
+            className={`board-tab ${track === 'infopolicy' ? 'board-tab--active' : ''}`}
+            onClick={() => setTrack('infopolicy')}
+            type="button"
+          >
+            📢 Инфополитика
           </button>
         </div>
       </div>
@@ -190,10 +211,10 @@ export function Board({
       ) : (
         <>
           <div className="post-list">
-            {posts.map((post) => (
-              <PostCard
-                key={post.id}
-                post={post}
+            {initiatives.map((initiative) => (
+              <InitiativeCard
+                key={initiative.id}
+                initiative={initiative}
                 onOpen={handleOpenCard}
               />
             ))}
@@ -216,9 +237,9 @@ export function Board({
         </>
       )}
 
-      {selectedPost && (
-        <PostDetail
-          postId={selectedPost.id}
+      {selectedInitiative && (
+        <InitiativeDetail
+          initiativeId={selectedInitiative.id}
           miniAppURL={miniAppURL}
           user={user}
           adminModeEnabled={adminModeEnabled}
