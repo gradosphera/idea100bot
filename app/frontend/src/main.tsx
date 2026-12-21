@@ -1,58 +1,61 @@
-import { postInit } from './api/auth'
-import { preloadFeed } from './api/feed-cache'
-import { getCloudItem, LANG_KEY, ONBOARDED_KEY } from './telegram/cloud-storage'
+import { MaxUI } from '@maxhub/max-ui'
+import { postInit } from './supabase/auth'
+import { TonConnectUIProvider } from './ton/TonProvider'
 import { createRoot } from 'react-dom/client'
 import './styles.css'
-import './features/entry/TelegramEntry.css'
-import { resolveLang, translator } from './i18n/index'
-import { installTelegramTheme } from './telegram/theme'
+import './features/entry/EntryScreen.css'
+import { detectPlatform, getInitDataRaw, ready, expand } from './platform/platformBridge'
 
-const tg = window.Telegram?.WebApp
-const disposeTheme = installTelegramTheme(tg, document.documentElement)
-if (import.meta.hot) import.meta.hot.dispose(disposeTheme)
-if (tg) {
-  tg.ready()
-  tg.expand()
-  try {
-    tg.setHeaderColor?.('bg_color')
-    if (tg.initData && tg.isVersionAtLeast('8.0') && tg.isFullscreen)
-      tg.exitFullscreen?.()
-  } catch {}
-}
-
+// Инициализируем MAX UI провайдер
 const root = createRoot(document.getElementById('root')!)
-function showLoadError() {
-  const t = translator(resolveLang(navigator.language))
-  root.render(
-    <main className="centered">
-      <div className="card">
-        <h2>⚠️ {t('error_title')}</h2>
-        <p className="error">{t('entry_load_error')}</p>
-        <button type="button" onClick={() => window.location.reload()}>
-          {t('mtonga_retry')}
-        </button>
-      </div>
-    </main>,
-  )
-}
-if (!tg?.initData) {
-  document.documentElement.dataset.entry = 'public'
-  void import('./features/entry/TelegramEntry')
-    .then(({ TelegramEntry }) => {
-      root.render(<TelegramEntry />)
-    })
-    .catch(showLoadError)
+
+// Применяем тему из bridge
+const platform = detectPlatform()
+const initData = getInitDataRaw()
+
+// Инициализация WebApp
+ready()
+expand()
+
+// Если нет initData — показываем экран входа
+if (!initData) {
+  void import('./features/entry/EntryScreen').then(({ EntryScreen }) => {
+    root.render(
+      <MaxUI>
+        <TonConnectUIProvider>
+          <EntryScreen />
+        </TonConnectUIProvider>
+      </MaxUI>,
+    )
+  })
 } else {
-  const app = import('./app/App')
-  const session = postInit()
-  const onboarded = getCloudItem(ONBOARDED_KEY).catch(() => null)
-  const language = getCloudItem(LANG_KEY).catch(() => null)
-  preloadFeed()
-  void Promise.all([app, session])
-    .then(([{ App }, result]) => {
+  // Авторизуемся через Supabase Edge Function
+  const p = platform === 'web' ? 'telegram' : platform
+  postInit(initData, p)
+    .then((authResult) => {
+      void import('./app/App').then((appModule) => {
+        const { App } = appModule
+        root.render(
+          <MaxUI>
+            <TonConnectUIProvider>
+              <App session={authResult} />
+            </TonConnectUIProvider>
+          </MaxUI>,
+        )
+      })
+    })
+    .catch((error) => {
+      console.error('Failed to initialize:', error)
       root.render(
-        <App session={result} onboarded={onboarded} language={language} />,
+        <MaxUI>
+          <main style={{ padding: '20px', textAlign: 'center' }}>
+            <h2>⚠️ Ошибка загрузки</h2>
+            <p>Не удалось авторизоваться. Пожалуйста, перезапустите приложение.</p>
+            <button type="button" onClick={() => window.location.reload()}>
+              Перезагрузить
+            </button>
+          </main>
+        </MaxUI>,
       )
     })
-    .catch(showLoadError)
 }

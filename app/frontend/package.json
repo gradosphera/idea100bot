@@ -1,7 +1,7 @@
 {
-  "name": "tonofdevs-miniapp",
+  "name": "idea100bot",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "license": "MIT",
   "type": "module",
   "packageManager": "pnpm@10.28.1",
@@ -16,9 +16,14 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "lottie-web": "^5.13.0",
+    "@maxhub/max-ui": "^0.9.2",
+    "@supabase/supabase-js": "^2.49.1",
+    "@ton/core": "^0.57.0",
+    "@tonconnect/sdk": "^3.0.5",
+    "@tonconnect/ui-react": "^2.0.9",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "react-router-dom": "^7.3.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

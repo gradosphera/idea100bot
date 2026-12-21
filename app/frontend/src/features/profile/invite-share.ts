@@ -1,6 +1,6 @@
-import { prepareInviteShare } from '../../api/index'
+import { openExternalLink, sharePost } from '../../platform/platformBridge'
 
-export const INVITE_SHARE_MESSAGE = 'Join the MTONGA Mouvement'
+export const INVITE_SHARE_MESSAGE = 'Присоединяйтесь к Градосфере!'
 
 export function miniAppInviteDeepLink(miniAppURL: string): string | null {
   let target: URL
@@ -9,7 +9,7 @@ export function miniAppInviteDeepLink(miniAppURL: string): string | null {
   } catch {
     return null
   }
-  if (target.protocol !== 'https:' || target.hostname !== 't.me') return null
+  if (target.protocol !== 'https:') return null
   target.search = '?startapp'
   return target.toString()
 }
@@ -25,34 +25,16 @@ export function inviteShareFallbackURL(miniAppURL: string): string | null {
 
 function openFallback(miniAppURL: string): void {
   const url = inviteShareFallbackURL(miniAppURL)
-  if (!url) return
-  try {
-    window.Telegram?.WebApp?.openTelegramLink(url)
-  } catch {}
-}
-
-let inviteShareInFlight: Promise<void> | null = null
-
-async function shareInviteOnce(miniAppURL: string): Promise<void> {
-  const tg = window.Telegram?.WebApp
-  if (!tg?.Serverless || !tg?.shareMessage || !tg.isVersionAtLeast('8.0')) {
-    openFallback(miniAppURL)
-    return
-  }
-  try {
-    const prepared = await prepareInviteShare()
-    tg.shareMessage(prepared.prepared_message_id, () => {})
-  } catch {
-    openFallback(miniAppURL)
+  if (url) {
+    openExternalLink(url)
   }
 }
 
-export function shareInvite(miniAppURL: string): Promise<void> {
-  if (inviteShareInFlight) return inviteShareInFlight
-  const operation = shareInviteOnce(miniAppURL)
-  inviteShareInFlight = operation
-  void operation.finally(() => {
-    if (inviteShareInFlight === operation) inviteShareInFlight = null
-  })
-  return operation
+export function shareInvite(miniAppURL: string): void {
+  const deepLink = miniAppInviteDeepLink(miniAppURL)
+  if (deepLink) {
+    sharePost(INVITE_SHARE_MESSAGE, deepLink)
+  } else {
+    openFallback(miniAppURL)
+  }
 }

@@ -1,5 +1,43 @@
-# Contributing
+# Вклад в проект
 
-Please [open an issue](https://github.com/TONresistor/mtonga2bot/issues/new) before submitting a pull request so we can discuss your proposed change.
+## Как внести изменения
 
-If you have questions, feel free to message me directly on Telegram at [@zkproof](https://t.me/zkproof).
+Пожалуйста, [откройте issue](https://github.com/gradosphera/idea100bot/issues/new) перед созданием pull request, чтобы обсудить proposed изменения.
+
+## Локальная разработка
+
+```sh
+# Установка зависимостей
+pnpm install
+cd app/frontend && pnpm install --frozen-lockfile
+
+# Запуск dev-сервера
+cd app/frontend && pnpm dev
+
+# Сборка
+cd app/frontend && pnpm build
+
+# Проверка типов
+cd app/frontend && npx tsc --noEmit
+
+# Запуск тестов
+cd app/frontend && pnpm test
+```
+
+## Структура проекта
+
+- `app/frontend/` — React приложение (фронтенд)
+- `supabase/` — SQL-миграции и Edge Functions
+- `.github/workflows/` — CI/CD для GitHub Pages
+
+## Стиль кода
+
+Проект использует **ESLint** и **Prettier**. Перед коммитом убедитесь, что код отформатирован:
+
+```sh
+pnpm format
+```
+
+## Лицензия
+
+Проект распространяется под лицензией [MIT](LICENSE).

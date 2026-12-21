@@ -25,13 +25,13 @@ coverage/
 *.swp
 *.log
 
-/deploy/
-/SECURITY.md
-/CONTEXT.md
-/AGENTS.md
-/AGENT.md
+# Supabase
+supabase/.temp/
+supabase/seed.sql
+.env.local
 
-# Telegram Serverless credentials and machine-local state
-/.tgcloud/
-/serverless-settings.json
-/migration-data.json
+# TON Connect icon placeholder
+app/frontend/public/icon-192.png
+
+# GigaCode plans
+.gigacode_vsc/plans/

@@ -1,35 +1,18 @@
 <!doctype html>
-<html lang="en">
+<html lang="ru">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#ffffff" />
-    <title>MTONGA</title>
-    <!-- Warm the connection to Telegram's CDN before the SDK request fires. -->
+    <title>Идеи 100-летия — Градосфера</title>
+    <!-- Telegram WebApp SDK -->
     <link rel="preconnect" href="https://telegram.org" crossorigin />
-    <!-- Telegram WebApp SDK. `defer` keeps it off the render-critical path (the
-         parser no longer stalls on its download) while still guaranteeing it runs
-         before the app module — deferred scripts execute in document order, and
-         this tag precedes Vite's injected module script, so window.Telegram.WebApp
-         is ready when main.tsx runs. -->
     <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
+    <!-- MAX Bridge SDK -->
+    <script defer src="max-web-app.js"></script>
   </head>
   <body>
     <div id="root"></div>
-    <div class="screen startup" aria-hidden="true">
-      <div class="screen__body mtonga">
-        <div class="mtonga__hero">
-          <div class="mtonga__brand">
-            <div class="mtonga__title">MTONGA</div>
-            <span class="mtonga__kicker">MAKE TON GREAT AGAIN</span>
-          </div>
-        </div>
-        <div class="startup-search"></div>
-        <div class="startup-tabs"><i></i><i></i><i></i><i></i></div>
-        <div class="startup-toolbar"><i></i><i></i></div>
-        <div class="feed-skeleton"><i></i><i></i><i></i><i></i></div>
-      </div>
-    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

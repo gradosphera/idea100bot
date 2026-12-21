@@ -1,9 +1,5 @@
-import {
-  cloneElement,
-  isValidElement,
-  type ReactElement,
-  type ReactNode,
-} from 'react'
+import type { ReactNode } from 'react'
+import { haptic } from '../platform/platformBridge'
 
 export type NavItem = {
   id: string
@@ -21,9 +17,11 @@ type Props = {
 
 export function BottomNav({ tabs, profile, active, onSelect }: Props) {
   const tap = (item: NavItem) => {
-    const haptic = window.Telegram?.WebApp?.HapticFeedback
-    if (item.disabled) haptic?.notificationOccurred('warning')
-    else haptic?.selectionChanged()
+    if (item.disabled) {
+      haptic.notification('warning')
+    } else {
+      haptic.selection()
+    }
     onSelect(item.id)
   }
 
@@ -45,11 +43,7 @@ export function BottomNav({ tabs, profile, active, onSelect }: Props) {
               type="button"
             >
               <span className="bottomnav__icon">
-                {isValidElement(t.icon)
-                  ? cloneElement(t.icon as ReactElement<{ active?: boolean }>, {
-                      active: isActive,
-                    })
-                  : t.icon}
+                {t.icon}
               </span>
               <span className="bottomnav__label">{t.label}</span>
             </button>

@@ -1,24 +1,25 @@
 import { useCallback, useRef, useState } from 'react'
+import { haptic } from '../platform/platformBridge'
 
 export const EXPERIMENTAL_FEATURE_TAP_COUNT = 7
 
-export function experimentalFeaturesKey(userId: number): string {
-  return `tonofdevs:experimental:profile-unlocked:${userId}`
+export function experimentalFeaturesKey(userId: string): string {
+  return `idea100:experimental:profile-unlocked:${userId}`
 }
 
-export function welcomeReplayKey(userId: number): string {
-  return `tonofdevs:experimental:replay-welcome:${userId}`
+export function welcomeReplayKey(userId: string): string {
+  return `idea100:experimental:replay-welcome:${userId}`
 }
 
-export function adminModeKey(userId: number): string {
-  return `tonofdevs:admin:mode:${userId}`
+export function adminModeKey(userId: string): string {
+  return `idea100:admin:mode:${userId}`
 }
 
 export function shouldUnlockExperimentalFeatures(taps: number): boolean {
   return taps >= EXPERIMENTAL_FEATURE_TAP_COUNT
 }
 
-export function initialAdminMode(userId: number, isAdmin: boolean): boolean {
+export function initialAdminMode(userId: string, isAdmin: boolean): boolean {
   if (!isAdmin) return false
   try {
     return localStorage.getItem(adminModeKey(userId)) !== '0'
@@ -41,11 +42,11 @@ function writeFlag(key: string, enabled: boolean): void {
   } catch {}
 }
 
-export function readWelcomeReplay(userId: number): boolean {
+export function readWelcomeReplay(userId: string): boolean {
   return readFlag(welcomeReplayKey(userId))
 }
 
-export function useExperimentalFeatures(userId: number, isAdmin: boolean) {
+export function useExperimentalFeatures(userId: string, isAdmin: boolean) {
   const [unlocked, setUnlocked] = useState(() =>
     readFlag(experimentalFeaturesKey(userId)),
   )
@@ -64,7 +65,7 @@ export function useExperimentalFeatures(userId: number, isAdmin: boolean) {
       consecutiveProfileTaps.current = 0
       setUnlocked(true)
       writeFlag(experimentalFeaturesKey(userId), true)
-      window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred('success')
+      haptic.notification('success')
     }
   }, [unlocked, userId])
 

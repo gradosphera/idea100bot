@@ -1,31 +1,44 @@
-import { Component, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 
-type Props = {
+interface ErrorBoundaryProps {
   title: string
   message: string
-  retryLabel: string
   children: ReactNode
 }
 
-export class AppErrorBoundary extends Component<Props, { failed: boolean }> {
-  state = { failed: false }
+export function AppErrorBoundary({ title, message, children }: ErrorBoundaryProps) {
+  const [hasError, setHasError] = useState(false)
 
-  static getDerivedStateFromError() {
-    return { failed: true }
-  }
-
-  render() {
-    if (!this.state.failed) return this.props.children
+  if (hasError) {
     return (
-      <main className="centered">
-        <div className="card">
-          <h2>⚠️ {this.props.title}</h2>
-          <p className="error">{this.props.message}</p>
-          <button type="button" onClick={() => window.location.reload()}>
-            {this.props.retryLabel}
-          </button>
-        </div>
+      <main style={{ padding: '20px', textAlign: 'center' }}>
+        <h2>{title}</h2>
+        <p>{message}</p>
+        <button type="button" onClick={() => window.location.reload()}>
+          Перезагрузить
+        </button>
       </main>
     )
+  }
+
+  return (
+    <ErrorBoundaryFallback setHasError={setHasError}>
+      {children}
+    </ErrorBoundaryFallback>
+  )
+}
+
+function ErrorBoundaryFallback({
+  setHasError,
+  children,
+}: {
+  setHasError: (v: boolean) => void
+  children: ReactNode
+}) {
+  try {
+    return <>{children}</>
+  } catch {
+    setHasError(true)
+    return null
   }
 }

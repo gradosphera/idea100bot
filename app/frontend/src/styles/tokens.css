@@ -1,25 +1,24 @@
 :root {
   --fallback-bg: #fff;
   --fallback-text: #111;
-  --bg: var(--tg-theme-bg-color, var(--fallback-bg));
-  --text: var(--tg-theme-text-color, var(--fallback-text));
-  --hint: var(--tg-theme-hint-color, #8e8e93);
-  --subtitle: var(--tg-theme-subtitle-text-color, var(--hint));
-  --link: var(--tg-theme-link-color, #3390ec);
-  --accent: var(--tg-theme-button-color, #3390ec);
-  --accent-text: var(--tg-theme-button-text-color, #fff);
-  --secondary-bg: var(--tg-theme-secondary-bg-color, var(--bg));
-  --section-bg: var(--tg-theme-section-bg-color, var(--secondary-bg));
-  --destructive: var(--tg-theme-destructive-text-color, #ff3b30);
-  --separator: var(--tg-theme-section-separator-color, rgba(128, 128, 128, 0.22));
-  --mtonga-suggestion-color: #0098ea;
-  --mtonga-issue-color: #34c759;
+  --bg: var(--max-bg-color, var(--fallback-bg));
+  --text: var(--max-text-color, var(--fallback-text));
+  --hint: var(--max-hint-color, #8e8e93);
+  --subtitle: var(--max-subtitle-color, var(--hint));
+  --link: var(--max-link-color, #3390ec);
+  --accent: var(--max-button-color, #667eea);
+  --accent-text: var(--max-button-text-color, #fff);
+  --secondary-bg: var(--max-secondary-bg-color, var(--secondary-bg));
+  --section-bg: var(--max-section-bg-color, var(--secondary-bg));
+  --destructive: var(--max-destructive-color, #ff3b30);
+  --separator: var(--max-separator-color, rgba(128, 128, 128, 0.22));
+  --button-color: #667eea;
   --app-page-inset: 12px;
   --app-content-width: 600px;
   --app-bottom-space: 16px;
-  --app-safe-top: calc(var(--tg-safe-area-inset-top, env(safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px));
-  --app-safe-bottom: max(var(--tg-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)), var(--tg-content-safe-area-inset-bottom, 0px));
-  --app-viewport-height: min(100dvh, var(--tg-viewport-stable-height, 100dvh));
+  --app-safe-top: env(safe-area-inset-top, 0px);
+  --app-safe-bottom: max(env(safe-area-inset-bottom, 0px), 0px);
+  --app-viewport-height: min(100dvh, 100dvh);
   color-scheme: light;
 }
 

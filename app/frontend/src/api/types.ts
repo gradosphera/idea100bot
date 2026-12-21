@@ -128,3 +128,14 @@ export type ContentPage = {
   next_cursor?: string
   totals: ContentTotals
 }
+
+export type ContentDetail = {
+  kind: ContentKind
+  id: number
+  load: () => Promise<void>
+  subscribe: (callback: () => void) => () => void
+  getSnapshot: () => { content?: BoardContent; comments?: SuggestionComment[]; error?: Error; voting: boolean }
+  update: (fn: (current: { content?: BoardContent; comments?: SuggestionComment[] }) => { content?: BoardContent; comments?: SuggestionComment[] }, opts?: { voting?: boolean }) => void
+  refreshTranslation: () => Promise<void>
+  clear: () => void
+}

@@ -1,0 +1,278 @@
+/**
+ * Кросс-платформенный адаптер для Telegram и MAX.
+ * Единый интерфейс для работы с нативным API обоих мессенджеров.
+ */
+
+// ---------- Типы ----------
+
+export type Platform = 'telegram' | 'max' | 'web'
+
+export interface HapticStyle {
+  light?: void
+  medium?: void
+  heavy?: void
+  success?: void
+  error?: void
+  warning?: void
+  notificationOccurred?(type: 'success' | 'error' | 'warning'): void
+  selectionChanged?(): void
+  impactOccurred?(style: 'light' | 'medium' | 'heavy'): void
+}
+
+export interface WebAppBackButton {
+  show?(): void
+  hide?(): void
+  onClick(handler: () => void): void
+  offClick(handler: () => void): void
+  visible?: boolean
+}
+
+export interface WebAppExtension {
+  BackButton?: WebAppBackButton
+  HapticFeedback?: HapticStyle
+  isVersionAtLeast?(version: string): boolean
+  expand?(): void
+  ready?(): void
+  setHeaderColor?(color: string): void
+  enableClosingConfirmation?(): void
+  disableClosingConfirmation?(): void
+  onEvent?(event: 'themeChanged' | 'mainButtonClicked', handler?: () => void): void
+  offEvent?(event: 'themeChanged' | 'mainButtonClicked', handler?: () => void): void
+  colorScheme?: 'light' | 'dark'
+}
+
+export interface TelegramWebApp extends WebAppExtension {
+  initData?: string
+  initDataUnsafe?: {
+    user?: {
+      id: number
+      first_name: string
+      last_name?: string
+      username?: string
+      photo_url?: string
+      language_code?: string
+    }
+    start_param?: string
+  }
+  openTelegramLink?(url: string): void
+  openLink?(url: string, newWindow?: boolean): void
+  switchInlineQuery?(query: string, chat_types?: string[]): void
+  sendData?(data: string): void
+  close?(): void
+  openLink?(url: string, newWindow?: boolean): Promise<boolean>
+  openTelegramLink?(url: string): Promise<void>
+  showPopup?(
+    params: { title?: string; message?: string; buttons: Array<{ id?: string; type: 'default' | 'ok' | 'close' | 'destructive' }> },
+    callback?: (buttonId: string) => void,
+  ): void
+  onEvent?(event: string, handler?: () => void): void
+  offEvent?(event: string, handler?: () => void): void
+  themeParams?: {
+    bg_color?: string
+    text_color?: string
+    hint_color?: string
+    link_color?: string
+    button_color?: string
+    secondary_bg_color?: string
+  }
+}
+
+export interface MaxWebApp extends WebAppExtension {
+  initData?: string
+  initDataUnsafe?: {
+    user?: {
+      id: number
+      first_name: string
+      last_name?: string
+      username?: string
+      photo_url?: string
+    }
+    start_param?: string
+  }
+  openLink?(url: string, newWindow?: boolean): Promise<boolean>
+  openMaxLink?(url: string): Promise<boolean>
+  shareMaxContent?(params: { text: string; link: string }): Promise<void>
+  close?(): void
+  onEvent?(event: string, handler?: () => void): void
+  offEvent?(event: string, handler?: () => void): void
+}
+
+// ---------- Глобальные типы ----------
+
+declare global {
+  interface Window {
+    Telegram?: { WebApp: TelegramWebApp }
+    WebApp?: MaxWebApp
+  }
+}
+
+// ---------- Утилиты ----------
+
+/**
+ * Определяет платформу на основе наличия initData.
+ */
+export function detectPlatform(): Platform {
+  if (typeof window === 'undefined') return 'web'
+  if (window.Telegram?.WebApp?.initData && window.Telegram.WebApp.initData.length > 0) {
+    return 'telegram'
+  }
+  if (window.WebApp?.initData && window.WebApp.initData.length > 0) {
+    return 'max'
+  }
+  return 'web'
+}
+
+/**
+ * Возвращает raw initData для серверной валидации.
+ */
+export function getInitDataRaw(): string {
+  if (window.Telegram?.WebApp?.initData) return window.Telegram.WebApp.initData
+  if (window.WebApp?.initData) return window.WebApp.initData
+  return ''
+}
+
+/**
+ * Извлекает данные пользователя из initData.
+ */
+export function getUser(): {
+  id: number
+  first_name: string
+  last_name?: string
+  username?: string
+  photo_url?: string
+} | null {
+  const tgUser = window.Telegram?.WebApp?.initDataUnsafe?.user
+  if (tgUser) return tgUser
+  const maxUser = window.WebApp?.initDataUnsafe?.user
+  if (maxUser) return maxUser
+  return null
+}
+
+/**
+ * Возвращает start_param из initData (для диплинков).
+ */
+export function getStartParam(): string | undefined {
+  const tgParam = window.Telegram?.WebApp?.initDataUnsafe?.start_param
+  if (tgParam) return tgParam
+  const maxParam = window.WebApp?.initDataUnsafe?.start_param
+  if (maxParam) return maxParam
+  return undefined
+}
+
+// ---------- BackButton ----------
+
+function getBackButton(): WebAppBackButton | undefined {
+  if (window.WebApp?.BackButton) return window.WebApp.BackButton
+  if (window.Telegram?.WebApp?.BackButton) return window.Telegram.WebApp.BackButton
+  return undefined
+}
+
+export const backButton = {
+  show(): void {
+    getBackButton()?.show?.()
+  },
+  hide(): void {
+    getBackButton()?.hide?.()
+  },
+  onClick(cb: () => void): void {
+    getBackButton()?.onClick(cb)
+  },
+  offClick(cb: () => void): void {
+    getBackButton()?.offClick(cb)
+  },
+}
+
+// ---------- Haptic ----------
+
+export const haptic = {
+  impact(style: 'light' | 'medium' | 'heavy'): void {
+    const hf = window.WebApp?.HapticFeedback ?? window.Telegram?.WebApp?.HapticFeedback
+    if (!hf) return
+    try {
+      ;(hf as HapticStyle).impactOccurred?.(style)
+    } catch {
+      // Web/десктоп не поддерживает вибрацию
+    }
+  },
+  notification(type: 'success' | 'error' | 'warning'): void {
+    const hf = window.WebApp?.HapticFeedback ?? window.Telegram?.WebApp?.HapticFeedback
+    if (!hf) return
+    try {
+      ;(hf as HapticStyle).notificationOccurred?.(type)
+    } catch {
+      // Web/десктоп не поддерживает вибрацию
+    }
+  },
+  selection(): void {
+    const hf = window.WebApp?.HapticFeedback ?? window.Telegram?.WebApp?.HapticFeedback
+    if (!hf) return
+    try {
+      ;(hf as HapticStyle).selectionChanged?.()
+    } catch {
+      // Web/десктоп не поддерживает вибрацию
+    }
+  },
+}
+
+// ---------- Ссылки ----------
+
+export function openExternalLink(url: string): void {
+  if (window.WebApp) {
+    // MAX
+    if (url.startsWith('https://max.ru') || url.startsWith('https://t.me')) {
+      window.WebApp.openMaxLink?.(url)
+    } else {
+      window.WebApp.openLink?.(url)
+    }
+  } else if (window.Telegram?.WebApp) {
+    // Telegram
+    if (url.startsWith('https://t.me')) {
+      window.Telegram.WebApp.openTelegramLink?.(url)
+    } else {
+      window.Telegram.WebApp.openLink?.(url)
+    }
+  }
+}
+
+export function sharePost(text: string, link: string): void {
+  if (window.WebApp) {
+    // MAX
+    window.WebApp.shareMaxContent?.({ text, link })
+  } else if (window.Telegram?.WebApp) {
+    // Telegram — формируем ссылку t.me
+    const tgLink = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`
+    window.Telegram.WebApp.openTelegramLink?.(tgLink)
+  }
+}
+
+// ---------- Closing confirmation ----------
+
+export function closingConfirmation(enable: boolean): void {
+  if (enable) {
+    window.WebApp?.enableClosingConfirmation?.()
+    window.Telegram?.WebApp?.enableClosingConfirmation?.()
+  } else {
+    window.WebApp?.disableClosingConfirmation?.()
+    window.Telegram?.WebApp?.disableClosingConfirmation?.()
+  }
+}
+
+// ---------- Тема ----------
+
+export function getThemeColor(): 'light' | 'dark' {
+  if (window.WebApp?.colorScheme) return window.WebApp.colorScheme
+  if (window.Telegram?.WebApp?.colorScheme) return window.Telegram.WebApp.colorScheme
+  return 'light'
+}
+
+// ---------- Инициализация ----------
+
+export function ready(): void {
+  window.WebApp?.ready?.()
+  window.Telegram?.WebApp?.ready?.()
+}
+
+export function expand(): void {
+  window.WebApp?.expand?.()
+  window.Telegram?.WebApp?.expand?.()
+}

@@ -1,45 +1,74 @@
-import { useCallback, useEffect } from 'react'
-import mtonga from '../../assets/lotties/mtonga.json'
-import { Lottie } from '../../components/Lottie'
-import { useT } from '../../i18n/index'
-import { Slide } from './Slide'
+import { useState } from 'react'
+import { haptic } from '../../platform/platformBridge'
 
-type Props = {
+interface OnboardingProps {
   onDone: () => void
 }
 
-export function Onboarding({ onDone }: Props) {
-  const { t } = useT()
+const slides = [
+  {
+    icon: '💡',
+    title: 'Добро пожаловать в Градосферу!',
+    text: 'Платформа для идей и предложений по развитию сообщества.',
+  },
+  {
+    icon: '🗳️',
+    title: 'Голосуйте',
+    text: 'Поддерживайте идеи, которые вам нравятся, и помогайте лучшим становиться реальностью.',
+  },
+  {
+    icon: '🐛',
+    title: 'Сообщайте о проблемах',
+    text: 'Нашли баг? Расскажите нам — мы исправим!',
+  },
+  {
+    icon: '🔗',
+    title: 'TON-кошелёк',
+    text: 'Подключите кошелёк для получения вознаграждений в токенах «Благо».',
+  },
+]
 
-  const start = useCallback(() => {
-    window.Telegram?.WebApp.HapticFeedback.selectionChanged()
-    onDone()
-  }, [onDone])
+export function Onboarding({ onDone }: OnboardingProps) {
+  const [current, setCurrent] = useState(0)
+  const isLast = current === slides.length - 1
 
-  useEffect(() => {
-    window.Telegram?.WebApp?.MainButton.hide()
-  }, [])
+  const handleNext = () => {
+    haptic.selection()
+    if (isLast) {
+      onDone()
+    } else {
+      setCurrent((c) => c + 1)
+    }
+  }
+
+  const slide = slides[current]
 
   return (
-    <main className="onboarding">
-      <div className="slides">
-        <Slide
-          hero={<Lottie data={mtonga} />}
-          headline={t('onb1_title')}
-          eyebrow={t('manifesto_kicker')}
-          body={t('manifesto_body')}
-          variant="manifesto"
-        />
+    <div className="onboarding">
+      <div className="onboarding__content">
+        <div className="onboarding__icon">{slide.icon}</div>
+        <h1 className="onboarding__title">{slide.title}</h1>
+        <p className="onboarding__text">{slide.text}</p>
       </div>
-      <div className="onboarding__actions">
+
+      <div className="onboarding__footer">
+        <div className="onboarding__dots">
+          {slides.map((_, i) => (
+            <span
+              key={i}
+              className={`onboarding__dot ${i === current ? 'onboarding__dot--active' : ''}`}
+            />
+          ))}
+        </div>
+
         <button
-          className="onboarding__button onboarding__button--primary"
+          className="onboarding__btn"
+          onClick={handleNext}
           type="button"
-          onClick={start}
         >
-          {t('manifesto_cta')}
+          {isLast ? 'Начать' : 'Далее'}
         </button>
       </div>
-    </main>
+    </div>
   )
 }

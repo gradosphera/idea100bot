@@ -1,5 +1,5 @@
 @font-face {
-  font-family: 'Roboto MTONGA';
+  font-family: 'Roboto';
   font-style: normal;
   font-weight: 100 900;
   font-display: swap;
@@ -23,7 +23,7 @@ body {
   color: var(--text);
   font-family:
     -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui,
-    sans-serif;
+    'Roboto', sans-serif;
   font-size: 17px;
   line-height: 1.4;
   -webkit-font-smoothing: antialiased;
@@ -82,27 +82,7 @@ button {
   object-fit: cover;
   display: block;
 }
+
 .profile-avatar.avatar--fallback {
   font-size: 48px;
-}
-
-.telegram-icon {
-  display: inline-block;
-  width: var(--telegram-icon-size);
-  height: var(--telegram-icon-size);
-  overflow: hidden;
-  flex: 0 0 auto;
-  line-height: 0;
-  vertical-align: middle;
-}
-.telegram-icon svg {
-  display: block !important;
-  width: 100% !important;
-  height: 100% !important;
-}
-.telegram-icon svg [fill]:not([fill='none']) {
-  fill: currentColor !important;
-}
-.telegram-icon svg [stroke]:not([stroke='none']) {
-  stroke: currentColor !important;
 }
