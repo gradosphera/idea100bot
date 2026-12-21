@@ -1,14 +1,14 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
-import { HashRouter, Routes, Route, Navigate, useParams, useNavigate } from 'react-router-dom'
+import { HashRouter, Routes, Route, Navigate, useParams } from 'react-router-dom'
 import type { AuthResponse } from '../supabase/types'
 import { AppErrorBoundary } from './ErrorBoundary'
 import { Main } from './Main'
-import { PostDetail } from '../features/board/PostDetail'
+import { InitiativeDetail } from '../features/board/InitiativeDetail'
 import { InitiativeWizard } from '../features/board/InitiativeWizard'
 import { ProfilePage } from '../features/profile/ProfilePage'
 import { parseDeepLink, getStartParam } from '../platform/platformBridge'
 
-function PostDetailRoute({
+function InitiativeDetailRoute({
   miniAppURL,
   user,
   isAdmin,
@@ -87,7 +87,7 @@ export function App({ session }: { session: AuthResponse }) {
           <Route
             path="/post/:id"
             element={
-              <PostDetailRoute
+              <InitiativeDetailRoute
                 miniAppURL={mini_app_url}
                 user={session}
                 isAdmin={is_admin}

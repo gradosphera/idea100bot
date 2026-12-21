@@ -4,7 +4,7 @@ import type { AuthResponse } from '../../supabase/types'
 import { haptic, backButton, sharePost } from '../../platform/platformBridge'
 import { CommentCard } from './CommentCard'
 import { CommentComposer } from './CommentComposer'
-import { getTrackLabel, getTrackIcon, getTrackColor, quarterToLabel, quarterToRange } from '../../config/tracks'
+import { getTrackLabel, getTrackIcon, getTrackColor, quarterToRange } from '../../config/tracks'
 
 export function InitiativeDetail({
   initiativeId,

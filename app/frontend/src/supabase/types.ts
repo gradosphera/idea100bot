@@ -2,6 +2,8 @@
 // Старые типы (для обратной совместимости)
 // ============================================
 
+export type Platform = 'web' | 'telegram' | 'max'
+
 export type LegacyPlatform = 'telegram' | 'max'
 
 export type UserRole = 'user' | 'admin'

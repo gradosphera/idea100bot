@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AuthResponse } from '../../supabase/types'
 import { listInitiatives, type Initiative } from '../../supabase/initiatives'
-import type { InitiativeTrack } from '../../supabase/initiatives'
+import type { InitiativeTrack } from '../../config/tracks'
 import { InitiativeCard } from './InitiativeCard'
 import { InitiativeDetail } from './InitiativeDetail'
 import './board.css'
@@ -191,7 +191,7 @@ export function Board({
       {error ? (
         <div className="board-state">
           <p>{error}</p>
-          <button type="button" onClick={() => loadPosts()}>
+          <button type="button" onClick={() => loadInitiatives()}>
             Повторить
           </button>
         </div>
@@ -199,7 +199,7 @@ export function Board({
         <div className="feed-skeleton" role="status" aria-label="Загрузка">
           <i /><i /><i /><i />
         </div>
-      ) : posts.length === 0 ? (
+      ) : initiatives.length === 0 ? (
         <div className="board-state board-state--empty">
           <h3>Идей пока нет</h3>
           <p>

@@ -12,7 +12,6 @@ import {
 } from '../../config/tracks'
 import type { InitiativeTrack } from '../../config/tracks'
 import { checkDuplicate, createInitiative } from '../../supabase/initiatives'
-import type { InitiativeTrack as InitiativeTrackType } from '../../supabase/initiatives'
 import { haptic, closingConfirmation } from '../../platform/platformBridge'
 
 // ---------- Утилиты ----------
@@ -129,7 +128,7 @@ export function InitiativeWizard({
       const locationAudience = buildLocationAudience(location, audience)
       await createInitiative(
         {
-          track: track as InitiativeTrackType,
+          track: track as InitiativeTrack,
           title: title.trim(),
           location_audience: locationAudience,
           expected_result: expectedResult.trim() || null,
@@ -307,7 +306,7 @@ export function InitiativeWizard({
           <dt>Сроки</dt>
           <dd>{quarterToRange(quarterStart, quarterEnd)}</dd>
 
-          {trackData && TAGS[track] && (
+          {trackData && track && TAGS[track] && (
             <>
               <dt>Подходящие теги</dt>
               <dd>
