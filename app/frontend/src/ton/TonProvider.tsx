@@ -27,6 +27,7 @@ export function TonConnectUIProvider({ children }: { children: ReactNode }) {
       actionsConfiguration={{
         twaReturnUrl: 'https://t.me',
       }}
+      analytics={{ mode: 'off' }}
     >
       <TonConnectContext.Provider value={{ manifestUrl }}>
         {children}
