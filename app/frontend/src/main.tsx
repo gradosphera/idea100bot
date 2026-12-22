@@ -12,53 +12,59 @@ import { detectPlatform, getInitDataRaw, ready, expand } from './platform/platfo
 // Инициализируем MAX UI провайдер
 const root = createRoot(document.getElementById('root')!)
 
-// Применяем тему из bridge
-const platform = detectPlatform()
-const initData = getInitDataRaw()
+// Telegram SDK в iframe может подставить initData асинхронно.
+// webAppStubs.ts поллит initData в течение 2 секунд.
+// Ждём 2.5 секунды чтобы подхватить реальные данные от Telegram.
+setTimeout(function initApp() {
+  const platform = detectPlatform()
+  const initData = getInitDataRaw()
 
-// Инициализация WebApp
-ready()
-expand()
+  console.log('[init] platform:', platform, 'initData.length:', initData?.length)
 
-// Если нет initData — показываем экран входа
-if (!initData) {
-  void import('./features/entry/EntryScreen').then(({ EntryScreen }) => {
-    root.render(
-      <MaxUI>
-        <TonConnectUIProvider>
-          <EntryScreen />
-        </TonConnectUIProvider>
-      </MaxUI>,
-    )
-  })
-} else {
-  // Авторизуемся через Supabase Edge Function
-  const p = platform === 'web' ? 'telegram' : platform
-  postInit(initData, p)
-    .then((authResult) => {
-      void import('./app/App').then((appModule) => {
-        const { App } = appModule
-        root.render(
-          <MaxUI>
-            <TonConnectUIProvider>
-              <App session={authResult} />
-            </TonConnectUIProvider>
-          </MaxUI>,
-        )
-      })
-    })
-    .catch((error) => {
-      console.error('Failed to initialize:', error)
+  // Инициализация WebApp
+  ready()
+  expand()
+
+  // Если нет initData — показываем экран входа
+  if (!initData) {
+    void import('./features/entry/EntryScreen').then(({ EntryScreen }) => {
       root.render(
         <MaxUI>
-          <main style={{ padding: '20px', textAlign: 'center' }}>
-            <h2>⚠️ Ошибка загрузки</h2>
-            <p>Не удалось авторизоваться. Пожалуйста, перезапустите приложение.</p>
-            <button type="button" onClick={() => window.location.reload()}>
-              Перезагрузить
-            </button>
-          </main>
+          <TonConnectUIProvider>
+            <EntryScreen />
+          </TonConnectUIProvider>
         </MaxUI>,
       )
     })
-}
+  } else {
+    // Авторизуемся через Supabase Edge Function
+    const p = platform === 'web' ? 'telegram' : platform
+    postInit(initData, p)
+      .then((authResult) => {
+        void import('./app/App').then((appModule) => {
+          const { App } = appModule
+          root.render(
+            <MaxUI>
+              <TonConnectUIProvider>
+                <App session={authResult} />
+              </TonConnectUIProvider>
+            </MaxUI>,
+          )
+        })
+      })
+      .catch((error) => {
+        console.error('Failed to initialize:', error)
+        root.render(
+          <MaxUI>
+            <main style={{ padding: '20px', textAlign: 'center' }}>
+              <h2>⚠️ Ошибка загрузки</h2>
+              <p>Не удалось авторизоваться. Пожалуйста, перезапустите приложение.</p>
+              <button type="button" onClick={() => window.location.reload()}>
+                Перезагрузить
+              </button>
+            </main>
+          </MaxUI>,
+        )
+      })
+  }
+}, 2500)

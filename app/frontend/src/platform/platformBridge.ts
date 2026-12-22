@@ -109,25 +109,47 @@ declare global {
 // ---------- Утилиты ----------
 
 /**
- * Определяет платформу на основе наличия initData.
+ * Определяет платформу на основе наличия Telegram/MAX SDK.
+ * Проверяет initData (реальные данные от SDK) и наличие объекта WebApp (stub).
  */
 export function detectPlatform(): Platform {
   if (typeof window === 'undefined') return 'web'
+
+  // Реальные данные от Telegram SDK
   if (window.Telegram?.WebApp?.initData && window.Telegram.WebApp.initData.length > 0) {
     return 'telegram'
   }
+
+  // Реальные данные от MAX SDK
   if (window.WebApp?.initData && window.WebApp.initData.length > 0) {
     return 'max'
   }
+
+  // Telegram SDK загружен (stub или реальный) — но initData пустой
+  // Это значит мы в Telegram Mini App, просто initData ещё не подставлен
+  if (window.Telegram?.WebApp) {
+    return 'telegram'
+  }
+
+  // MAX SDK загружен
+  if (window.WebApp) {
+    return 'max'
+  }
+
   return 'web'
 }
 
 /**
  * Возвращает raw initData для серверной валидации.
+ * Polling выполняется в webAppStubs.ts, здесь просто читаем.
  */
 export function getInitDataRaw(): string {
-  if (window.Telegram?.WebApp?.initData) return window.Telegram.WebApp.initData
-  if (window.WebApp?.initData) return window.WebApp.initData
+  if (window.Telegram?.WebApp?.initData && window.Telegram.WebApp.initData.length > 0) {
+    return window.Telegram.WebApp.initData
+  }
+  if (window.WebApp?.initData && window.WebApp.initData.length > 0) {
+    return window.WebApp.initData
+  }
   return ''
 }
 
