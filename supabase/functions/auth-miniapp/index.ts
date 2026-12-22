@@ -31,50 +31,79 @@ Deno.serve(async (req: Request) => {
       ? Deno.env.get('TELEGRAM_BOT_TOKEN') || ''
       : Deno.env.get('MAX_BOT_TOKEN') || ''
 
+    console.log('[auth] botToken length:', botToken.length)
+    console.log('[auth] TELEGRAM_BOT_TOKEN env:', Deno.env.get('TELEGRAM_BOT_TOKEN') ? 'SET' : 'NOT SET')
+    console.log('[auth] DB_URL env:', Deno.env.get('DB_URL') ? 'SET' : 'NOT SET')
+    console.log('[auth] DB_KEY env:', Deno.env.get('DB_KEY') ? 'SET' : 'NOT SET')
+
     const parsedData = new URLSearchParams(initData)
     const hash = parsedData.get('hash') || ''
     parsedData.delete('hash')
 
     // Сортируем параметры и формируем data for check string
-    const dataCheckStr = [...parsedData.entries()]
-      .sort((a, b) => a[0].localeCompare(b[0]))
+    const sortedEntries = [...parsedData.entries()].sort((a, b) => a[0].localeCompare(b[0]))
+    const dataCheckStr = sortedEntries
       .map(([key, value]) => `${key}=${value}`)
       .join('\n')
 
+    console.log('[auth] dataCheckStr:', dataCheckStr)
+    console.log('[auth] hash from client:', hash)
+
     // Вычисляем HMAC-SHA256
-    const webAppDataBytes = new TextEncoder().encode('WebAppData')
+    // Ключ = SHA256("WebAppData") + SHA256(botToken)
+    const webAppDataHash = await crypto.subtle.digest(
+      'SHA-256',
+      new TextEncoder().encode('WebAppData'),
+    )
     const botTokenHash = await crypto.subtle.digest(
       'SHA-256',
       new TextEncoder().encode(botToken),
     )
-    const keyData = new Uint8Array([...webAppDataBytes, ...new Uint8Array(botTokenHash)])
+    const keyData = new Uint8Array([...new Uint8Array(webAppDataHash), ...new Uint8Array(botTokenHash)])
+
+    console.log('[auth] keyData length:', keyData.length)
+
     const mac = await crypto.subtle.importKey('raw', keyData, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
     const computedHash = await crypto.subtle.sign('HMAC', mac, new TextEncoder().encode(dataCheckStr))
     const computedHashStr = [...new Uint8Array(computedHash)]
       .map((b) => b.toString(16).padStart(2, '0'))
       .join('')
 
+    console.log('[auth] computedHash:', computedHashStr)
+    console.log('[auth] client hash:', hash)
+
     if (computedHashStr !== hash) {
-      return new Response(JSON.stringify({ error: 'Invalid initData signature' }), {
+      return new Response(JSON.stringify({ error: 'Invalid initData signature', computed: computedHashStr, client: hash }), {
         status: 401,
         headers: { 'Content-Type': 'application/json', ...corsHeaders },
       })
     }
 
     // Извлекаем данные пользователя
-    // Telegram initData format: id, first_name, last_name, username, photo_url
-    const userId = parsedData.get('id') || parsedData.get('user_id') || parsedData.get('user')
+    // Telegram может передавать user как JSON-строку или развёрнутые поля
+    const userField = parsedData.get('user')
+    let userObj: any = null
+
+    if (userField) {
+      try {
+        userObj = JSON.parse(userField)
+      } catch {
+        // Не JSON, пробуем как plain text
+      }
+    }
+
+    const userId = userObj?.id || parsedData.get('id') || parsedData.get('user_id')
     if (!userId) {
-      return new Response(JSON.stringify({ error: 'Missing user id' }), {
+      return new Response(JSON.stringify({ error: 'Missing user id', userField: userField?.substring(0, 100) }), {
         status: 400,
         headers: { 'Content-Type': 'application/json', ...corsHeaders },
       })
     }
 
-    const userFirstName = parsedData.get('first_name') || parsedData.get('user_first_name') || ''
-    const userLastName = parsedData.get('last_name') || parsedData.get('user_last_name') || ''
-    const userUsername = parsedData.get('username') || parsedData.get('user_username') || ''
-    const userPhotoUrl = parsedData.get('photo_url') || parsedData.get('user_photo_url') || ''
+    const userFirstName = userObj?.first_name || parsedData.get('first_name') || ''
+    const userLastName = userObj?.last_name || parsedData.get('last_name') || ''
+    const userUsername = userObj?.username || parsedData.get('username') || ''
+    const userPhotoUrl = userObj?.photo_url || parsedData.get('photo_url') || ''
     const startParam = parsedData.get('start_param') || undefined
 
     // Подключаемся к Supabase REST API
