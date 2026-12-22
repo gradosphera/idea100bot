@@ -37,12 +37,12 @@ Deno.serve(async (req: Request) => {
 
     console.log('[auth] raw initData (first 300):', initData.substring(0, 300))
 
-    // Извлекаем hash (URL-encoded, может содержать = и -)
-    const hashMatch = initData.match(/&hash=([a-f0-9]+)/)
+    // Извлекаем hash/signature (Telegram использует 'signature' в новых версиях SDK)
+    const hashMatch = initData.match(/&(?:hash|signature)=([a-zA-Z0-9_=-]+)/)
     const hash = hashMatch ? hashMatch[1] : ''
 
-    // Убираем hash из строки
-    const paramsStr = initData.replace(/&hash=[a-f0-9]+/, '')
+    // Убираем hash/signature из строки
+    const paramsStr = initData.replace(/&(?:hash|signature)=[a-zA-Z0-9_=-]+/, '')
 
     // Разбиваем на пары key=value (значения остаются URL-encoded!)
     const params: [string, string][] = []
