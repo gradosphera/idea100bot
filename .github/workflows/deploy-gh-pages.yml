@@ -16,8 +16,6 @@ concurrency:
 
 jobs:
   build:
-    environment:
-      name: github-pages
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -39,14 +37,11 @@ jobs:
         working-directory: app/frontend
         run: pnpm install --frozen-lockfile
 
-      - name: Debug env vars
+      - name: Debug env
         run: |
-          echo "SUPABASE_URL set: $([ -n "$VITE_SUPABASE_URL" ] && echo 'YES' || echo 'NO')"
-          echo "SUPABASE_ANON_KEY set: $([ -n "$VITE_SUPABASE_ANON_KEY" ] && echo 'YES' || echo 'NO')"
-          echo "PROXY_URL set: $([ -n "$VITE_SUPABASE_PROXY_URL" ] && echo 'YES' || echo 'NO')"
-          echo "SUPABASE_URL length: ${#VITE_SUPABASE_URL}"
-          echo "SUPABASE_ANON_KEY length: ${#VITE_SUPABASE_ANON_KEY}"
-          echo "PROXY_URL length: ${#VITE_SUPABASE_PROXY_URL}"
+          echo "URL: ${VITE_SUPABASE_URL:0:10}..."
+          echo "KEY: ${VITE_SUPABASE_ANON_KEY:0:10}..."
+          echo "PROXY: ${VITE_SUPABASE_PROXY_URL:0:10}..."
 
       - name: Build
         working-directory: app/frontend
@@ -54,8 +49,6 @@ jobs:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           VITE_SUPABASE_PROXY_URL: ${{ secrets.VITE_SUPABASE_PROXY_URL }}
-          VITE_TG_BOT_USERNAME: ${{ secrets.VITE_TG_BOT_USERNAME }}
-          VITE_MAX_BOT_USERNAME: ${{ secrets.VITE_MAX_BOT_USERNAME }}
         run: pnpm build
 
       - name: Upload artifact
