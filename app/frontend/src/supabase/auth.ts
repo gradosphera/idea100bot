@@ -3,20 +3,6 @@ import type { AuthResponse } from './types'
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || ''
 const proxyUrl = import.meta.env.VITE_SUPABASE_PROXY_URL || ''
 
-function getAuthEndpoint(): string {
-  if (!supabaseUrl) {
-    throw new Error('VITE_SUPABASE_URL is required')
-  }
-
-  // Try proxy first if available
-  if (proxyUrl) {
-    return `${proxyUrl}/api/supabase/proxy?table=__functions__/v1/auth-miniapp`
-  }
-
-  // Fallback: direct Supabase Edge Function
-  return `${supabaseUrl}/functions/v1/auth-miniapp`
-}
-
 async function tryAuth(endpoint: string, initData: string, platform: 'telegram' | 'max'): Promise<AuthResponse> {
   console.log('[auth] trying:', endpoint)
 
