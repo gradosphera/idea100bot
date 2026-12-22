@@ -52,12 +52,17 @@ if (!initData) {
     })
     .catch((error) => {
       console.error('Failed to initialize:', error)
+      const errorMsg = error instanceof Error ? error.message : String(error)
       root.render(
         <MaxUI>
           <main style={{ padding: '20px', textAlign: 'center' }}>
             <h2>⚠️ Ошибка загрузки</h2>
-            <p>Не удалось авторизоваться. Пожалуйста, перезапустите приложение.</p>
-            <button type="button" onClick={() => window.location.reload()}>
+            <p>Не удалось авторизоваться.</p>
+            <details style={{ textAlign: 'left', fontSize: '12px', marginTop: '10px' }}>
+              <summary>Детали</summary>
+              <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>{errorMsg}</pre>
+            </details>
+            <button type="button" onClick={() => window.location.reload()} style={{ marginTop: '15px' }}>
               Перезагрузить
             </button>
           </main>

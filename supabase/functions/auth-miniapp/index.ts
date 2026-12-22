@@ -62,7 +62,8 @@ Deno.serve(async (req: Request) => {
     }
 
     // Извлекаем данные пользователя
-    const userId = parsedData.get('user_id') || parsedData.get('user')
+    // Telegram initData format: id, first_name, last_name, username, photo_url
+    const userId = parsedData.get('id') || parsedData.get('user_id') || parsedData.get('user')
     if (!userId) {
       return new Response(JSON.stringify({ error: 'Missing user id' }), {
         status: 400,
@@ -70,10 +71,10 @@ Deno.serve(async (req: Request) => {
       })
     }
 
-    const userFirstName = parsedData.get('user_first_name') || parsedData.get('user')?.split(' ')[0] || ''
-    const userLastName = parsedData.get('user_last_name') || ''
-    const userUsername = parsedData.get('user_username') || ''
-    const userPhotoUrl = parsedData.get('user_photo_url') || ''
+    const userFirstName = parsedData.get('first_name') || parsedData.get('user_first_name') || ''
+    const userLastName = parsedData.get('last_name') || parsedData.get('user_last_name') || ''
+    const userUsername = parsedData.get('username') || parsedData.get('user_username') || ''
+    const userPhotoUrl = parsedData.get('photo_url') || parsedData.get('user_photo_url') || ''
     const startParam = parsedData.get('start_param') || undefined
 
     // Подключаемся к Supabase
