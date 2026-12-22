@@ -1,5 +1,5 @@
 // Edge Function: auth-miniapp
-// Принимает initData от Telegram или MAX, проверяет подпись, авторизует пользователя.
+// Принимает initData от Telegram, проверяет подпись HMAC-SHA256, авторизует пользователя.
 
 Deno.serve(async (req: Request) => {
   const corsHeaders = {
@@ -17,121 +17,121 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    // Логирование в самом начале
-    console.log('[auth] REQUEST headers:', Object.fromEntries(req.headers.entries()))
-    console.log('[auth] REQUEST method:', req.method)
-    console.log('[auth] REQUEST url:', req.url)
-
     const body = await req.text()
-    console.log('[auth] raw body:', body.substring(0, 300))
-
     const { initData, platform }: { initData: string; platform: 'telegram' | 'max' } = JSON.parse(body)
-    console.log('[auth] parsed initData length:', initData?.length)
-    console.log('[auth] parsed platform:', platform)
 
     if (!initData || !platform) {
-      return new Response(JSON.stringify({ error: 'Missing initData or platform', hasInitData: !!initData, hasPlatform: !!platform }), {
+      return new Response(JSON.stringify({ error: 'Missing initData or platform' }), {
         status: 400,
         headers: { 'Content-Type': 'application/json', ...corsHeaders },
       })
     }
 
-    // Проверяем подпись HMAC-SHA256
     const botToken = platform === 'telegram'
       ? Deno.env.get('TELEGRAM_BOT_TOKEN') || ''
-      : Deno.env.get('MAX_BOT_TOKEN') || ''
+      : ''
 
-    // Отладка — выводим rawData
-    console.log('[auth] raw initData:', initData.substring(0, 200))
+    // === 1. Парсим initData как URL-encoded строку ===
+    // Telegram передаёт: key1=value1&key2=value2&hash=abc123
+    // Значения URL-encoded — для HMAC нужны именно ENCODED значения!
 
-    // Telegram передаёт initData двумя формами:
-    // 1. URL-encoded строка: auth_date=...&user={"id":...}&hash=...
-    // 2. Объект с полями (если разобран React Router)
+    // Извлекаем hash (URL-encoded, может содержать = и -)
+    const hashMatch = initData.match(/&hash=([a-zA-Z0-9_=-]+)/)
+    const hash = hashMatch ? hashMatch[1] : ''
 
-    let parsedData: URLSearchParams
-    let hash: string
+    // Убираем hash из строки
+    const paramsStr = initData.replace(/&hash=[a-zA-Z0-9_=-]+/, '')
 
-    // Если initData содержит '&', это URL-encoded строка
-    if (initData.includes('&')) {
-      parsedData = new URLSearchParams(initData)
-      hash = parsedData.get('hash') || ''
-      parsedData.delete('hash')
-    } else {
-      // Это hash params от React Router (#!/...?tgWebAppData=...)
-      // initData уже разобран — это raw value tgWebAppData
-      // Всё равно парсим как URLSearchParams
-      parsedData = new URLSearchParams(initData)
-      hash = parsedData.get('hash') || ''
-      parsedData.delete('hash')
+    // Разбиваем на пары key=value (значения остаются URL-encoded!)
+    const params: [string, string][] = []
+    for (const pair of paramsStr.split('&')) {
+      const eqIdx = pair.indexOf('=')
+      if (eqIdx > 0) {
+        const key = pair.substring(0, eqIdx)
+        const value = pair.substring(eqIdx + 1)
+        params.push([key, value])
+      }
     }
 
-    // Собираем dataCheckStr: сортируем все параметры по key, соединяем через \n
-    const sortedEntries = [...parsedData.entries()].sort((a, b) => a[0].localeCompare(b[0]))
-    const dataCheckStr = sortedEntries
-      .map(([key, value]) => `${key}=${value}`)
-      .join('\n')
+    // Сортируем по key (lexicographic)
+    params.sort((a, b) => a[0].localeCompare(b[0]))
 
-    console.log('[auth] dataCheckStr:', dataCheckStr.substring(0, 300))
+    // Формируем dataCheckStr: key=value\nkey=value
+    // ВАЖНО: value — это URL-encoded строка, НЕ декодируем!
+    const dataCheckStr = params.map(([k, v]) => `${k}=${v}`).join('\n')
+
+    console.log('[auth] dataCheckStr (first 200):', dataCheckStr.substring(0, 200))
     console.log('[auth] hash from client:', hash)
-    console.log('[auth] botToken length:', botToken.length)
 
-    // Вычисляем HMAC-SHA256 по спецификации Telegram WebApp:
+    // === 2. Проверяем HMAC-SHA256 ===
+    // spec: https://core.telegram.org/bots/webapps#initializing-mini-apps
     // key = SHA256("WebAppData") + SHA256(bot_token)
     // hash = HMAC-SHA256(key, dataCheckStr)
-    const webAppDataHash = await crypto.subtle.digest(
-      'SHA-256',
-      new TextEncoder().encode('WebAppData'),
-    )
-    const botTokenHash = await crypto.subtle.digest(
+
+    const webAppDataBytes = new TextEncoder().encode('WebAppData')
+    const botTokenHashBuf = await crypto.subtle.digest(
       'SHA-256',
       new TextEncoder().encode(botToken),
     )
-    const keyData = new Uint8Array([...new Uint8Array(webAppDataHash), ...new Uint8Array(botTokenHash)])
 
-    const mac = await crypto.subtle.importKey('raw', keyData, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
-    const computedHash = await crypto.subtle.sign('HMAC', mac, new TextEncoder().encode(dataCheckStr))
-    const computedHashStr = [...new Uint8Array(computedHash)]
-      .map((b) => b.toString(16).padStart(2, '0'))
+    const keyData = new Uint8Array(webAppDataBytes.length + botTokenHashBuf.byteLength)
+    keyData.set(webAppDataBytes, 0)
+    keyData.set(new Uint8Array(botTokenHashBuf), webAppDataBytes.length)
+
+    const hmacKey = await crypto.subtle.importKey(
+      'raw', keyData, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
+    )
+
+    const computedHashBuf = await crypto.subtle.sign(
+      'HMAC', hmacKey, new TextEncoder().encode(dataCheckStr)
+    )
+
+    const computedHashStr = [...new Uint8Array(computedHashBuf)]
+      .map(b => b.toString(16).padStart(2, '0'))
       .join('')
 
-    console.log('[auth] computedHash:', computedHashStr)
+    console.log('[auth] computed:', computedHashStr)
+    console.log('[auth] client:  ', hash)
     console.log('[auth] match:', computedHashStr === hash)
 
     if (computedHashStr !== hash) {
-      return new Response(JSON.stringify({ error: 'Invalid initData signature', computed: computedHashStr, client: hash }), {
+      return new Response(JSON.stringify({
+        error: 'Invalid initData signature',
+        computed: computedHashStr,
+        client: hash,
+      }), {
         status: 401,
         headers: { 'Content-Type': 'application/json', ...corsHeaders },
       })
     }
 
-    // Извлекаем данные пользователя
-    // Telegram может передавать user как JSON-строку или развёрнутые поля
-    const userField = parsedData.get('user')
-    let userObj: any = null
+    // === 3. Извлекаем данные пользователя ===
+    // Создаём URLSearchParams из параметров (без hash) — для удобства парсинга
+    const urlParams = new URLSearchParams(params.map(([k, v]) => [k, v]).join('&'))
+    const userJson = urlParams.get('user')
+    let userObj: { id: string; first_name?: string; last_name?: string; username?: string; photo_url?: string } | null = null
 
-    if (userField) {
+    if (userJson) {
       try {
-        userObj = JSON.parse(userField)
-      } catch {
-        // Не JSON, пробуем как plain text
-      }
+        userObj = JSON.parse(userJson)
+      } catch { /* ignore */ }
     }
 
-    const userId = userObj?.id || parsedData.get('id') || parsedData.get('user_id')
+    const userId = userObj?.id || urlParams.get('id') || ''
     if (!userId) {
-      return new Response(JSON.stringify({ error: 'Missing user id', userField: userField?.substring(0, 100) }), {
+      return new Response(JSON.stringify({ error: 'Missing user id' }), {
         status: 400,
         headers: { 'Content-Type': 'application/json', ...corsHeaders },
       })
     }
 
-    const userFirstName = userObj?.first_name || parsedData.get('first_name') || ''
-    const userLastName = userObj?.last_name || parsedData.get('last_name') || ''
-    const userUsername = userObj?.username || parsedData.get('username') || ''
-    const userPhotoUrl = userObj?.photo_url || parsedData.get('photo_url') || ''
-    const startParam = parsedData.get('start_param') || undefined
+    const userFirstName = userObj?.first_name || urlParams.get('first_name') || ''
+    const userLastName = userObj?.last_name || urlParams.get('last_name') || ''
+    const userUsername = userObj?.username || urlParams.get('username') || ''
+    const userPhotoUrl = userObj?.photo_url || urlParams.get('photo_url') || ''
+    const startParam = urlParams.get('start_param') || undefined
 
-    // Подключаемся к Supabase REST API
+    // === 4. Записываем/обновляем пользователя в Supabase ===
     const supabaseUrl = Deno.env.get('DB_URL') || ''
     const supabaseKey = Deno.env.get('DB_KEY') || ''
 
@@ -142,41 +142,28 @@ Deno.serve(async (req: Request) => {
       })
     }
 
-    const restUrl = `${supabaseUrl}/rest/v1/users`
-    console.log('[auth] REST URL:', restUrl)
+    const resp = await fetch(`${supabaseUrl}/rest/v1/users`, {
+      method: 'POST',
+      headers: {
+        'apikey': supabaseKey,
+        'Authorization': `Bearer ${supabaseKey}`,
+        'Content-Type': 'application/json',
+        'Prefer': 'resolution=merge-upsert',
+      },
+      body: JSON.stringify({
+        platform,
+        external_id: userId,
+        username: userUsername || null,
+        first_name: userFirstName || null,
+        last_name: userLastName || null,
+        photo_url: userPhotoUrl || null,
+      }),
+    })
 
-    let userResp
-    try {
-      userResp = await fetch(restUrl, {
-        headers: {
-          'apikey': supabaseKey,
-          'Authorization': `Bearer ${supabaseKey}`,
-          'Content-Type': 'application/json',
-          'Prefer': 'resolution=merge-upsert',
-        },
-        method: 'POST',
-        body: JSON.stringify({
-          platform,
-          external_id: userId,
-          username: userUsername || null,
-          first_name: userFirstName || null,
-          last_name: userLastName || null,
-          photo_url: userPhotoUrl || null,
-        }),
-      })
-    } catch (fetchErr) {
-      console.error('[auth] fetch failed:', fetchErr)
-      return new Response(JSON.stringify({ error: 'Database connection failed', detail: String(fetchErr) }), {
-        status: 500,
-        headers: { 'Content-Type': 'application/json', ...corsHeaders },
-      })
-    }
-
-    const userRespText = await userResp.text()
-    console.log('[auth] userResp status:', userResp.status, 'body:', userRespText.substring(0, 500))
-
-    if (!userResp.ok) {
-      return new Response(JSON.stringify({ error: 'User upsert failed', detail: userRespText.substring(0, 500) }), {
+    if (!resp.ok) {
+      const errText = await resp.text()
+      console.error('[auth] upsert failed:', resp.status, errText.substring(0, 300))
+      return new Response(JSON.stringify({ error: 'User upsert failed', detail: errText.substring(0, 200) }), {
         status: 500,
         headers: { 'Content-Type': 'application/json', ...corsHeaders },
       })
@@ -184,20 +171,15 @@ Deno.serve(async (req: Request) => {
 
     let user: any
     try {
-      user = JSON.parse(userRespText)
+      user = await resp.json()
     } catch {
-      return new Response(JSON.stringify({ error: 'Failed to parse user response', detail: userRespText.substring(0, 200) }), {
+      return new Response(JSON.stringify({ error: 'Parse error' }), {
         status: 500,
         headers: { 'Content-Type': 'application/json', ...corsHeaders },
       })
     }
 
-    // Проверяем, является ли пользователь админом
-    const adminIdsStr = Deno.env.get('ADMIN_IDS') || ''
-    const adminIds = adminIdsStr.split(',').map((id) => id.trim())
-    const isAdmin = adminIds.includes(userId) || (user.role === 'admin')
-
-    // Возвращаем данные пользователя (без sensitive полей)
+    // === 5. Возвращаем данные пользователя ===
     return new Response(JSON.stringify({
       user_id: user.id,
       external_id: userId,
@@ -206,7 +188,7 @@ Deno.serve(async (req: Request) => {
       first_name: user.first_name || userFirstName || null,
       last_name: user.last_name || userLastName || null,
       photo_url: user.photo_url || userPhotoUrl || null,
-      is_admin: isAdmin,
+      is_admin: user.role === 'admin',
       start_param: startParam,
       mini_app_url: Deno.env.get('MINI_APP_URL') || '',
     }), {
