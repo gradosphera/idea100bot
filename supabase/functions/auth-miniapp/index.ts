@@ -1,4 +1,4 @@
-// Edge Function: auth-miniapp
+// Edge Function: auth-miniapp (v18)
 // Принимает initData от Telegram, проверяет подпись HMAC-SHA256, авторизует пользователя.
 
 Deno.serve(async (req: Request) => {
