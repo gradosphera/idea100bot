@@ -17,10 +17,20 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    const { initData, platform }: { initData: string; platform: 'telegram' | 'max' } = await req.json()
+    // Логирование в самом начале
+    console.log('[auth] REQUEST headers:', Object.fromEntries(req.headers.entries()))
+    console.log('[auth] REQUEST method:', req.method)
+    console.log('[auth] REQUEST url:', req.url)
+
+    const body = await req.text()
+    console.log('[auth] raw body:', body.substring(0, 300))
+
+    const { initData, platform }: { initData: string; platform: 'telegram' | 'max' } = JSON.parse(body)
+    console.log('[auth] parsed initData length:', initData?.length)
+    console.log('[auth] parsed platform:', platform)
 
     if (!initData || !platform) {
-      return new Response(JSON.stringify({ error: 'Missing initData or platform' }), {
+      return new Response(JSON.stringify({ error: 'Missing initData or platform', hasInitData: !!initData, hasPlatform: !!platform }), {
         status: 400,
         headers: { 'Content-Type': 'application/json', ...corsHeaders },
       })
@@ -31,26 +41,43 @@ Deno.serve(async (req: Request) => {
       ? Deno.env.get('TELEGRAM_BOT_TOKEN') || ''
       : Deno.env.get('MAX_BOT_TOKEN') || ''
 
-    console.log('[auth] botToken length:', botToken.length)
-    console.log('[auth] TELEGRAM_BOT_TOKEN env:', Deno.env.get('TELEGRAM_BOT_TOKEN') ? 'SET' : 'NOT SET')
-    console.log('[auth] DB_URL env:', Deno.env.get('DB_URL') ? 'SET' : 'NOT SET')
-    console.log('[auth] DB_KEY env:', Deno.env.get('DB_KEY') ? 'SET' : 'NOT SET')
+    // Отладка — выводим rawData
+    console.log('[auth] raw initData:', initData.substring(0, 200))
 
-    const parsedData = new URLSearchParams(initData)
-    const hash = parsedData.get('hash') || ''
-    parsedData.delete('hash')
+    // Telegram передаёт initData двумя формами:
+    // 1. URL-encoded строка: auth_date=...&user={"id":...}&hash=...
+    // 2. Объект с полями (если разобран React Router)
 
-    // Сортируем параметры и формируем data for check string
+    let parsedData: URLSearchParams
+    let hash: string
+
+    // Если initData содержит '&', это URL-encoded строка
+    if (initData.includes('&')) {
+      parsedData = new URLSearchParams(initData)
+      hash = parsedData.get('hash') || ''
+      parsedData.delete('hash')
+    } else {
+      // Это hash params от React Router (#!/...?tgWebAppData=...)
+      // initData уже разобран — это raw value tgWebAppData
+      // Всё равно парсим как URLSearchParams
+      parsedData = new URLSearchParams(initData)
+      hash = parsedData.get('hash') || ''
+      parsedData.delete('hash')
+    }
+
+    // Собираем dataCheckStr: сортируем все параметры по key, соединяем через \n
     const sortedEntries = [...parsedData.entries()].sort((a, b) => a[0].localeCompare(b[0]))
     const dataCheckStr = sortedEntries
       .map(([key, value]) => `${key}=${value}`)
       .join('\n')
 
-    console.log('[auth] dataCheckStr:', dataCheckStr)
+    console.log('[auth] dataCheckStr:', dataCheckStr.substring(0, 300))
     console.log('[auth] hash from client:', hash)
+    console.log('[auth] botToken length:', botToken.length)
 
-    // Вычисляем HMAC-SHA256
-    // Ключ = SHA256("WebAppData") + SHA256(botToken)
+    // Вычисляем HMAC-SHA256 по спецификации Telegram WebApp:
+    // key = SHA256("WebAppData") + SHA256(bot_token)
+    // hash = HMAC-SHA256(key, dataCheckStr)
     const webAppDataHash = await crypto.subtle.digest(
       'SHA-256',
       new TextEncoder().encode('WebAppData'),
@@ -61,8 +88,6 @@ Deno.serve(async (req: Request) => {
     )
     const keyData = new Uint8Array([...new Uint8Array(webAppDataHash), ...new Uint8Array(botTokenHash)])
 
-    console.log('[auth] keyData length:', keyData.length)
-
     const mac = await crypto.subtle.importKey('raw', keyData, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
     const computedHash = await crypto.subtle.sign('HMAC', mac, new TextEncoder().encode(dataCheckStr))
     const computedHashStr = [...new Uint8Array(computedHash)]
@@ -70,7 +95,7 @@ Deno.serve(async (req: Request) => {
       .join('')
 
     console.log('[auth] computedHash:', computedHashStr)
-    console.log('[auth] client hash:', hash)
+    console.log('[auth] match:', computedHashStr === hash)
 
     if (computedHashStr !== hash) {
       return new Response(JSON.stringify({ error: 'Invalid initData signature', computed: computedHashStr, client: hash }), {
