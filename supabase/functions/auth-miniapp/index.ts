@@ -77,28 +77,66 @@ Deno.serve(async (req: Request) => {
     const userPhotoUrl = parsedData.get('photo_url') || parsedData.get('user_photo_url') || ''
     const startParam = parsedData.get('start_param') || undefined
 
-    // Подключаемся к Supabase
+    // Подключаемся к Supabase REST API
     const supabaseUrl = Deno.env.get('DB_URL') || ''
     const supabaseKey = Deno.env.get('DB_KEY') || ''
-    const supabase = await fetch(`${supabaseUrl}/rest/v1/users`, {
-      headers: {
-        'apikey': supabaseKey,
-        'Authorization': `Bearer ${supabaseKey}`,
-        'Content-Type': 'application/json',
-        'Prefer': 'resolution=merge-upsert',
-      },
-      method: 'POST',
-      body: JSON.stringify({
-        platform,
-        external_id: userId,
-        username: userUsername || null,
-        first_name: userFirstName || null,
-        last_name: userLastName || null,
-        photo_url: userPhotoUrl || null,
-      }),
-    })
 
-    const user = await supabase.json()
+    if (!supabaseUrl || !supabaseKey) {
+      return new Response(JSON.stringify({ error: 'Database credentials missing' }), {
+        status: 500,
+        headers: { 'Content-Type': 'application/json', ...corsHeaders },
+      })
+    }
+
+    const restUrl = `${supabaseUrl}/rest/v1/users`
+    console.log('[auth] REST URL:', restUrl)
+
+    let userResp
+    try {
+      userResp = await fetch(restUrl, {
+        headers: {
+          'apikey': supabaseKey,
+          'Authorization': `Bearer ${supabaseKey}`,
+          'Content-Type': 'application/json',
+          'Prefer': 'resolution=merge-upsert',
+        },
+        method: 'POST',
+        body: JSON.stringify({
+          platform,
+          external_id: userId,
+          username: userUsername || null,
+          first_name: userFirstName || null,
+          last_name: userLastName || null,
+          photo_url: userPhotoUrl || null,
+        }),
+      })
+    } catch (fetchErr) {
+      console.error('[auth] fetch failed:', fetchErr)
+      return new Response(JSON.stringify({ error: 'Database connection failed', detail: String(fetchErr) }), {
+        status: 500,
+        headers: { 'Content-Type': 'application/json', ...corsHeaders },
+      })
+    }
+
+    const userRespText = await userResp.text()
+    console.log('[auth] userResp status:', userResp.status, 'body:', userRespText.substring(0, 500))
+
+    if (!userResp.ok) {
+      return new Response(JSON.stringify({ error: 'User upsert failed', detail: userRespText.substring(0, 500) }), {
+        status: 500,
+        headers: { 'Content-Type': 'application/json', ...corsHeaders },
+      })
+    }
+
+    let user: any
+    try {
+      user = JSON.parse(userRespText)
+    } catch {
+      return new Response(JSON.stringify({ error: 'Failed to parse user response', detail: userRespText.substring(0, 200) }), {
+        status: 500,
+        headers: { 'Content-Type': 'application/json', ...corsHeaders },
+      })
+    }
 
     // Проверяем, является ли пользователь админом
     const adminIdsStr = Deno.env.get('ADMIN_IDS') || ''
@@ -121,8 +159,9 @@ Deno.serve(async (req: Request) => {
       headers: { 'Content-Type': 'application/json', ...corsHeaders },
     })
   } catch (error) {
-    console.error('Auth error:', error)
-    return new Response(JSON.stringify({ error: 'Internal server error' }), {
+    const errMsg = error instanceof Error ? error.message : String(error)
+    console.error('Auth error:', errMsg)
+    return new Response(JSON.stringify({ error: 'Internal server error', detail: errMsg.substring(0, 200) }), {
       status: 500,
       headers: { 'Content-Type': 'application/json', ...corsHeaders },
     })
