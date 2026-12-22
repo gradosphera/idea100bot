@@ -1,26 +1,20 @@
 // @ts-nocheck
 /**
- * Lazy-инициализация Telegram и MAX WebApp SDK stub'ов.
+ * Telegram WebApp SDK stub — fallback для десктопного браузера.
  *
- * Telegram SDK вшивается в iframe — может появиться асинхронно.
- * Этот код НЕ создаёт initData — только методы.
- * Если Telegram SDK уже загружен — ничего не трогаем.
+ * В Telegram Mini App реальный SDK загружается из telegram-web-app.js.
+ * Этот код только дополняет отсутствующие методы если SDK не загрузился.
+ * Никогда не перезаписывает initData/initDataUnsafe.
  */
 
-// ---------- Telegram WebApp stub ----------
-;(function initTelegramStub() {
-  // Если Telegram SDK уже загружен с данными — ничего не трогаем
-  if (window.Telegram?.WebApp?.initData && window.Telegram.WebApp.initData.length > 0) {
-    return
-  }
+;(function initTelegramFallback() {
+  // Если SDK уже загружен — ничего не трогаем
+  if (window.Telegram?.WebApp) return
 
-  // Создаём только если Telegram SDK ещё не вшит
-  if (!window.Telegram) window.Telegram = {}
-  if (!window.Telegram.WebApp) window.Telegram.WebApp = {}
+  window.Telegram = window.Telegram || {}
+  window.Telegram.WebApp = window.Telegram.WebApp || {}
 
   var WebApp = window.Telegram.WebApp
-
-  // initData/initDataUnsafe — НЕ устанавливаем, Telegram подставит свои
 
   if (!WebApp.BackButton) {
     WebApp.BackButton = {
@@ -64,35 +58,13 @@
       WebApp[name] = function () { }
     }
   })
-
-  // ---------- Поллинг initData ----------
-  // Telegram SDK может подставить initData асинхронно.
-  // Поллим до 2 секунд чтобы подхватить реальные данные.
-  if (!WebApp.initData) {
-    var pollCount = 0
-    var pollInterval = setInterval(function () {
-      pollCount++
-      var td = window.Telegram?.WebApp?.initData
-      if (td && td.length > 0) {
-        window.Telegram.WebApp.initData = td
-        window.Telegram.WebApp.initDataUnsafe = window.Telegram.WebApp.initDataUnsafe || {}
-        clearInterval(pollInterval)
-        return
-      }
-      if (pollCount >= 40) { // 2 seconds at 50ms
-        clearInterval(pollInterval)
-      }
-    }, 50)
-  }
 })()
 
 // ---------- MAX WebApp stub ----------
-;(function initMaxStub() {
-  if (window.WebApp?.initData && window.WebApp.initData.length > 0) {
-    return
-  }
+;(function initMaxFallback() {
+  if (window.WebApp) return
 
-  if (!window.WebApp) window.WebApp = {}
+  window.WebApp = window.WebApp || {}
 
   if (!window.WebApp.BackButton) {
     window.WebApp.BackButton = {

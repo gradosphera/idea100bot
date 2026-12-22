@@ -141,15 +141,42 @@ export function detectPlatform(): Platform {
 
 /**
  * Возвращает raw initData для серверной валидации.
- * Polling выполняется в webAppStubs.ts, здесь просто читаем.
+ *
+ * Telegram передаёт initData двумя способами:
+ * 1. В URL hash: #tgWebAppData=...
+ * 2. В URL search: ?tgWebAppData=...
+ *
+ * React Router использует HashRouter (#!/), поэтому hash переписывается.
+ * Читаем initData из search params как fallback.
  */
 export function getInitDataRaw(): string {
+  // Сначала пробуем через Telegram SDK объект
   if (window.Telegram?.WebApp?.initData && window.Telegram.WebApp.initData.length > 0) {
     return window.Telegram.WebApp.initData
   }
   if (window.WebApp?.initData && window.WebApp.initData.length > 0) {
     return window.WebApp.initData
   }
+
+  // React Router переписывает location.hash (#!/), поэтому initData
+  // может быть в URL search params (?tgWebAppData=...)
+  if (typeof window !== 'undefined') {
+    const url = new URL(window.location.href)
+    const searchData = url.searchParams.get('tgWebAppData')
+    if (searchData && searchData.length > 0) {
+      return searchData
+    }
+    // Также проверяем hash params (если URL без React Router hash)
+    const hash = window.location.hash.replace(/^#/, '')
+    if (hash) {
+      const hashParams = new URLSearchParams(hash.split('?')[1] || hash)
+      const hashData = hashParams.get('tgWebAppData')
+      if (hashData && hashData.length > 0) {
+        return hashData
+      }
+    }
+  }
+
   return ''
 }
 
