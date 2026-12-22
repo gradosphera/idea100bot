@@ -109,10 +109,14 @@ Deno.serve(async (req: Request) => {
     console.log('[auth] dataCheckStr raw (first 200):', JSON.stringify(dataCheckStr.substring(0, 200)))
 
     if (computedHashStr !== hash) {
+      // Возвращаем детали для отладки
       return new Response(JSON.stringify({
         error: 'Invalid initData signature',
         computed: computedHashStr,
         client: hash,
+        dataCheckStr: dataCheckStr.substring(0, 500),
+        paramsCount: params.length,
+        firstParams: params.slice(0, 5),
       }), {
         status: 401,
         headers: { 'Content-Type': 'application/json', ...corsHeaders },
