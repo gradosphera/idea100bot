@@ -1,61 +1,77 @@
 /**
  * Telegram WebApp SDK — локальная заглушка
  * Оригинал: https://telegram.org/js/telegram-web-app.js
- * Предоставляет минимальный API для window.Telegram.WebApp
+ *
+ * Аддитивный паттерн: добавляет отсутствующие методы к window.Telegram.WebApp.
+ * Если Telegram уже вшил SDK (в iframe) — не трогает initData/initDataUnsafe,
+ * только дополняет отсутствующие методы.
+ * Если SDK нет (браузер) — создаёт пустой объект, чтобы app не падал.
  */
 ;(function () {
   'use strict'
 
-  if (window.Telegram && window.Telegram.WebApp) return
-
-  var WebApp = window.Telegram = window.Telegram || {}
-  WebApp.WebApp = {}
-
-  var BackButton = {
-    _handlers: [],
-    show: function () { },
-    hide: function () { },
-    onClick: function (cb) { this._handlers.push(cb) },
-    offClick: function (cb) { this._handlers = this._handlers.filter(function (h) { return h !== cb }) },
-    visible: false,
-  }
-  WebApp.WebApp.BackButton = BackButton
-
-  var HapticFeedback = {
-    impactOccurred: function (style) { },
-    notificationOccurred: function (type) { },
-    selectionChanged: function () { },
-  }
-  WebApp.WebApp.HapticFeedback = HapticFeedback
-
   var events = {}
-  WebApp.WebApp.onEvent = function (name, handler) {
-    events[name] = events[name] || []
-    events[name].push(handler)
+
+  // Создаём window.Telegram если нет
+  if (!window.Telegram) window.Telegram = {}
+
+  // Создаём WebApp если нет
+  if (!window.Telegram.WebApp) window.Telegram.WebApp = {}
+
+  var WebApp = window.Telegram.WebApp
+
+  // BackButton
+  if (!WebApp.BackButton) {
+    var BackButton = {
+      _handlers: [],
+      show: function () { },
+      hide: function () { },
+      onClick: function (cb) { this._handlers.push(cb) },
+      offClick: function (cb) { this._handlers = this._handlers.filter(function (h) { return h !== cb }) },
+      visible: false,
+    }
+    WebApp.BackButton = BackButton
   }
-  WebApp.WebApp.offEvent = function (name, handler) {
-    if (events[name]) events[name] = events[name].filter(function (h) { return h !== handler })
+
+  // HapticFeedback
+  if (!WebApp.HapticFeedback) {
+    WebApp.HapticFeedback = {
+      impactOccurred: function (style) { },
+      notificationOccurred: function (type) { },
+      selectionChanged: function () { },
+    }
   }
 
-  WebApp.WebApp.isVersionAtLeast = function (v) { return true }
-  WebApp.WebApp.expand = function () { }
-  WebApp.WebApp.ready = function () { }
-  WebApp.WebApp.setHeaderColor = function () { }
-  WebApp.WebApp.enableClosingConfirmation = function () { }
-  WebApp.WebApp.disableClosingConfirmation = function () { }
-  WebApp.WebApp.openLink = function () { return Promise.resolve(false) }
-  WebApp.WebApp.openTelegramLink = function () { }
-  WebApp.WebApp.openMaxLink = function () { return Promise.resolve(false) }
-  WebApp.WebApp.switchInlineQuery = function () { }
-  WebApp.WebApp.sendData = function () { }
-  WebApp.WebApp.close = function () { }
-  WebApp.WebApp.showPopup = function () { }
-  WebApp.WebApp.shareMaxContent = function () { return Promise.resolve() }
+  // Events
+  if (!WebApp.onEvent) {
+    WebApp.onEvent = function (name, handler) {
+      events[name] = events[name] || []
+      events[name].push(handler)
+    }
+    WebApp.offEvent = function (name, handler) {
+      if (events[name]) events[name] = events[name].filter(function (h) { return h !== handler })
+    }
+  }
 
-  if (!window.Telegram.WebApp.initData) window.Telegram.WebApp.initData = ''
-  if (!window.Telegram.WebApp.initDataUnsafe) window.Telegram.WebApp.initDataUnsafe = {}
+  // Utility methods — only set if not already defined
+  var methods = [
+    'isVersionAtLeast', 'expand', 'ready', 'setHeaderColor',
+    'enableClosingConfirmation', 'disableClosingConfirmation',
+    'openLink', 'openTelegramLink', 'openMaxLink',
+    'switchInlineQuery', 'sendData', 'close', 'showPopup',
+    'shareMaxContent',
+  ]
+  methods.forEach(function (name) {
+    if (typeof WebApp[name] === 'undefined') {
+      WebApp[name] = function () { }
+    }
+  })
 
-  // Dispatch theme change
+  // initData / initDataUnsafe — только если пусты (Telegram уже заполнит реальные данные)
+  if (!WebApp.initData) WebApp.initData = ''
+  if (!WebApp.initDataUnsafe) WebApp.initDataUnsafe = {}
+
+  // Theme change listener
   function onThemeChange() {
     if (events.themeChanged) events.themeChanged.forEach(function (h) { h() })
   }
