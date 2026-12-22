@@ -16,9 +16,10 @@ async function tryAuth(endpoint: string, initData: string, platform: 'telegram' 
   console.log('[auth] status:', response.status, 'body:', text.substring(0, 500))
 
   if (!response.ok) {
-    let error: { error: string }
+    let error: { error: string; computed?: string; client?: string; dataCheckStr?: string; paramsCount?: number; firstParams?: any[] }
     try { error = JSON.parse(text) } catch { error = { error: `${response.status} ${text.substring(0, 200)}` } }
-    throw new Error(`[${endpoint}] ${error.error || 'Auth failed'}`)
+    const detail = error.computed ? `\ncomputed: ${error.computed}\nclient: ${error.client}\ndataCheckStr: ${error.dataCheckStr}\nparams: ${JSON.stringify(error.firstParams)}` : ''
+    throw new Error(`[${endpoint}] ${error.error || 'Auth failed'}${detail}`)
   }
 
   const result: AuthResponse = JSON.parse(text)
@@ -35,18 +36,8 @@ export async function postInit(
   console.log('[auth] initData (last 100):', initData.substring(initData.length - 100))
   console.log('[auth] initData hex (first 50 bytes):', [...new TextEncoder().encode(initData.substring(0, 50))].map(b => b.toString(16).padStart(2, '0')).join(' '))
 
-  // Try proxy first if available
-  if (proxyUrl) {
-    try {
-      return await tryAuth(
-        `${proxyUrl}/api/supabase/proxy?table=__functions__/v1/auth-miniapp`,
-        initData,
-        platform,
-      )
-    } catch (error) {
-      console.warn('[auth] proxy failed, trying direct:', error)
-    }
-  }
+  // Proxy disabled (Vercel 404) — direct to Supabase
+  // if (proxyUrl) { ... }
 
   // Fallback: direct Supabase Edge Function
   if (supabaseUrl) {
