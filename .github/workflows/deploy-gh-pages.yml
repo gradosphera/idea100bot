@@ -42,6 +42,7 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_SUPABASE_PROXY_URL: ${{ secrets.VITE_SUPABASE_PROXY_URL }}
           VITE_TG_BOT_USERNAME: ${{ secrets.VITE_TG_BOT_USERNAME }}
           VITE_MAX_BOT_USERNAME: ${{ secrets.VITE_MAX_BOT_USERNAME }}
         run: pnpm build
