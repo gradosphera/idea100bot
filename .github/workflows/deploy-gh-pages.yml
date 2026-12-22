@@ -39,6 +39,15 @@ jobs:
         working-directory: app/frontend
         run: pnpm install --frozen-lockfile
 
+      - name: Debug env vars
+        run: |
+          echo "SUPABASE_URL set: $([ -n "$VITE_SUPABASE_URL" ] && echo 'YES' || echo 'NO')"
+          echo "SUPABASE_ANON_KEY set: $([ -n "$VITE_SUPABASE_ANON_KEY" ] && echo 'YES' || echo 'NO')"
+          echo "PROXY_URL set: $([ -n "$VITE_SUPABASE_PROXY_URL" ] && echo 'YES' || echo 'NO')"
+          echo "SUPABASE_URL length: ${#VITE_SUPABASE_URL}"
+          echo "SUPABASE_ANON_KEY length: ${#VITE_SUPABASE_ANON_KEY}"
+          echo "PROXY_URL length: ${#VITE_SUPABASE_PROXY_URL}"
+
       - name: Build
         working-directory: app/frontend
         env:
