@@ -1,4 +1,4 @@
-// Edge Function: auth-miniapp (v18)
+// Edge Function: auth-miniapp (v19)
 // Принимает initData от Telegram, проверяет подпись HMAC-SHA256, авторизует пользователя.
 
 Deno.serve(async (req: Request) => {
@@ -74,39 +74,60 @@ Deno.serve(async (req: Request) => {
     console.log('[auth] params count:', params.length)
     console.log('[auth] first 3 params:', params.slice(0, 3))
 
-    // === 2. Проверяем HMAC-SHA256 ===
+    // === 2. Проверяем HMAC-SHA256/SHA512 ===
+    // Telegram использует два формата:
+    // - hash: hex (64 символа) — HMAC-SHA256 с \n разделителем
+    // - signature: base64url (86 символов) — HMAC-SHA512 с & разделителем
     // spec: https://core.telegram.org/bots/webapps#initializing-mini-apps
-    // key = SHA256("WebAppData") + SHA256(bot_token)
-    // hash = HMAC-SHA256(key, dataCheckStr)
 
-    const webAppDataBytes = new TextEncoder().encode('WebAppData')
+    // Определяем тип подписи
+    const isSignature = hash.length > 64
+    const hashAlgo = isSignature ? 'SHA-512' : 'SHA-256'
+
+    // Ключ: HMAC-SHA256(key="WebAppData", msg=SHA256(bot_token))
     const botTokenHashBuf = await crypto.subtle.digest(
       'SHA-256',
       new TextEncoder().encode(botToken),
     )
+    const webAppDataBytes = new TextEncoder().encode('WebAppData')
 
-    const keyData = new Uint8Array(webAppDataBytes.length + botTokenHashBuf.byteLength)
-    keyData.set(webAppDataBytes, 0)
-    keyData.set(new Uint8Array(botTokenHashBuf), webAppDataBytes.length)
+    const hmacKey256 = await crypto.subtle.importKey(
+      'raw', webAppDataBytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
+    )
+    const secretKeyBuf = await crypto.subtle.sign(
+      'HMAC', hmacKey256, botTokenHashBuf
+    )
+
+    // Для signature используем & разделитель, для hash — \n
+    const checkStr = isSignature
+      ? params.map(([k, v]) => `${k}=${v}`).join('&')
+      : params.map(([k, v]) => `${k}=${v}`).join('\n')
 
     const hmacKey = await crypto.subtle.importKey(
-      'raw', keyData, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
+      'raw', secretKeyBuf, { name: 'HMAC', hash: hashAlgo }, false, ['sign']
     )
 
-    const computedHashBuf = await crypto.subtle.sign(
-      'HMAC', hmacKey, new TextEncoder().encode(dataCheckStr)
+    const computedBuf = await crypto.subtle.sign(
+      'HMAC', hmacKey, new TextEncoder().encode(checkStr)
     )
 
-    const computedHashStr = [...new Uint8Array(computedHashBuf)]
-      .map(b => b.toString(16).padStart(2, '0'))
-      .join('')
+    let computedHashStr: string
+    if (isSignature) {
+      computedHashStr = btoa(String.fromCharCode(...new Uint8Array(computedBuf)))
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_')
+        .replace(/=+$/, '')
+    } else {
+      computedHashStr = [...new Uint8Array(computedBuf)]
+        .map(b => b.toString(16).padStart(2, '0'))
+        .join('')
+    }
 
     console.log('[auth] computed:', computedHashStr)
     console.log('[auth] client:  ', hash)
     console.log('[auth] match:', computedHashStr === hash)
-    console.log('[auth] key hex (first 32 bytes):', [...keyData].map(b => b.toString(16).padStart(2, '0')).join(' '))
-    console.log('[auth] key length:', keyData.length)
-    console.log('[auth] dataCheckStr raw (first 200):', JSON.stringify(dataCheckStr.substring(0, 200)))
+    console.log('[auth] algo:', hashAlgo, 'isSignature:', isSignature)
+    console.log('[auth] checkStr raw (first 200):', JSON.stringify(checkStr.substring(0, 200)))
 
     if (computedHashStr !== hash) {
       // Возвращаем детали для отладки
