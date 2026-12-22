@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>HMAC Test</title>
+  <style>
+    body { font-family: monospace; padding: 20px; background: #1a1a1a; color: #0f0; }
+    pre { background: #000; padding: 10px; white-space: pre-wrap; word-break: break-all; }
+    button { padding: 10px 20px; font-size: 16px; cursor: pointer; }
+    .error { color: #f00; }
+    .success { color: #0f0; }
+  </style>
+</head>
+<body>
+  <h1>HMAC Verification Test</h1>
+  <button onclick="testHmacTest()">HMAC Test (with bot_token)</button>
+  <button onclick="testDebug()">Debug InitData</button>
+  <button onclick="testAuth()">Test Auth</button>
+  <div id="output"></div>
+
+  <script>
+    const HMAC_TEST_URL = 'https://yqbwfxsczhhaegyhmroz.supabase.co/functions/v1/hmac-test';
+    const DEBUG_FUNCTION_URL = 'https://yqbwfxsczhhaegyhmroz.supabase.co/functions/v1/debug-initdata';
+    const EDGE_FUNCTION_URL = 'https://yqbwfxsczhhaegyhmroz.supabase.co/functions/v1/auth-miniapp';
+
+    function log(msg, className = '') {
+      const div = document.createElement('div');
+      div.className = className;
+      div.textContent = msg;
+      document.getElementById('output').appendChild(div);
+      console.log(msg);
+    }
+
+    async function testHmacTest() {
+      document.getElementById('output').innerHTML = '';
+      log('=== HMAC Test (with bot_token) ===');
+
+      if (window.Telegram && window.Telegram.WebApp) {
+        const initData = window.Telegram.WebApp.initData;
+        log('initData length: ' + initData.length);
+        log('initData (first 200): ' + initData.substring(0, 200));
+        log('Sending to hmac-test function...');
+
+        try {
+          const response = await fetch(HMAC_TEST_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              initData,
+              bot_token: '8522905870:AAE1TKUsVaEApF-GGXXneGrJ7oJhNaRT1n8'
+            }),
+          });
+
+          const data = await response.json();
+          log('Status: ' + response.status, response.ok ? 'success' : 'error');
+          log('dataCheckStr: ' + data.dataCheckStr);
+          log('computed hash: ' + data.computedHash);
+          log('client hash:   ' + data.clientHash);
+          log('match: ' + data.match, data.match ? 'success' : 'error');
+          log('key hex: ' + data.keyHex);
+          log('first params:', JSON.stringify(data.firstParams));
+        } catch (error) {
+          log('Error: ' + error.message, 'error');
+        }
+      } else {
+        log('Telegram WebApp SDK not found!', 'error');
+      }
+    }
+
+    async function testDebug() {
+      document.getElementById('output').innerHTML = '';
+      log('=== Debug test ===');
+
+      if (window.Telegram && window.Telegram.WebApp) {
+        const initData = window.Telegram.WebApp.initData;
+        log('Sending to debug function...');
+
+        try {
+          const response = await fetch(DEBUG_FUNCTION_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ initData, platform: 'telegram' }),
+          });
+
+          const data = await response.json();
+          log('Status: ' + response.status, response.ok ? 'success' : 'error');
+          log('paramsStr: ' + data.paramsStr);
+          log('dataCheckStr: ' + data.dataCheckStr);
+          log('computed hash: ' + data.computedHash);
+          log('client hash:   ' + data.clientHash);
+          log('match: ' + data.match, data.match ? 'success' : 'error');
+          log('params count: ' + data.paramsCount);
+          log('first params:', JSON.stringify(data.firstParams));
+        } catch (error) {
+          log('Error: ' + error.message, 'error');
+        }
+      } else {
+        log('Telegram WebApp SDK not found!', 'error');
+      }
+    }
+
+    async function testAuth() {
+      document.getElementById('output').innerHTML = '';
+      log('=== Auth test ===');
+
+      // Проверяем, есть ли Telegram WebApp SDK
+      if (window.Telegram && window.Telegram.WebApp) {
+        const initData = window.Telegram.WebApp.initData;
+        log('Telegram WebApp found!', 'success');
+        log('initData length: ' + initData.length);
+        log('initData (first 200): ' + initData.substring(0, 200));
+        log('initData (last 100): ' + initData.substring(initData.length - 100));
+
+        // Отправляем на Edge Function
+        try {
+          log('Sending to Edge Function...');
+          const response = await fetch(EDGE_FUNCTION_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ initData, platform: 'telegram' }),
+          });
+
+          const text = await response.text();
+          log('Status: ' + response.status, response.ok ? 'success' : 'error');
+          log('Response: ' + text, response.ok ? 'success' : 'error');
+
+          // Также покажем initDataUnsafe
+          if (window.Telegram.WebApp.initDataUnsafe) {
+            log('initDataUnsafe: ' + JSON.stringify(window.Telegram.WebApp.initDataUnsafe, null, 2));
+          }
+        } catch (error) {
+          log('Error: ' + error.message, 'error');
+        }
+      } else {
+        log('Telegram WebApp SDK not found!', 'error');
+        log('Open this page inside Telegram Mini App');
+      }
+    }
+  </script>
+</body>
+</html>

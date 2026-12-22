@@ -35,12 +35,14 @@ Deno.serve(async (req: Request) => {
     // Telegram передаёт: key1=value1&key2=value2&hash=abc123
     // Значения URL-encoded — для HMAC нужны именно ENCODED значения!
 
+    console.log('[auth] raw initData (first 300):', initData.substring(0, 300))
+
     // Извлекаем hash (URL-encoded, может содержать = и -)
-    const hashMatch = initData.match(/&hash=([a-zA-Z0-9_=-]+)/)
+    const hashMatch = initData.match(/&hash=([a-f0-9]+)/)
     const hash = hashMatch ? hashMatch[1] : ''
 
     // Убираем hash из строки
-    const paramsStr = initData.replace(/&hash=[a-zA-Z0-9_=-]+/, '')
+    const paramsStr = initData.replace(/&hash=[a-f0-9]+/, '')
 
     // Разбиваем на пары key=value (значения остаются URL-encoded!)
     const params: [string, string][] = []
@@ -56,12 +58,21 @@ Deno.serve(async (req: Request) => {
     // Сортируем по key (lexicographic)
     params.sort((a, b) => a[0].localeCompare(b[0]))
 
+    console.log('[auth] paramsStr (first 200):', paramsStr.substring(0, 200))
+    console.log('[auth] paramsStr length:', paramsStr.length)
+
     // Формируем dataCheckStr: key=value\nkey=value
     // ВАЖНО: value — это URL-encoded строка, НЕ декодируем!
     const dataCheckStr = params.map(([k, v]) => `${k}=${v}`).join('\n')
 
     console.log('[auth] dataCheckStr (first 200):', dataCheckStr.substring(0, 200))
     console.log('[auth] hash from client:', hash)
+    console.log('[auth] dataCheckStr length:', dataCheckStr.length)
+    console.log('[auth] dataCheckStr hex (first 100 bytes):', [...new TextEncoder().encode(dataCheckStr.substring(0, 100))].map(b => b.toString(16).padStart(2, '0')).join(' '))
+    console.log('[auth] botToken length:', botToken.length)
+    console.log('[auth] botToken starts with:', botToken.substring(0, 10))
+    console.log('[auth] params count:', params.length)
+    console.log('[auth] first 3 params:', params.slice(0, 3))
 
     // === 2. Проверяем HMAC-SHA256 ===
     // spec: https://core.telegram.org/bots/webapps#initializing-mini-apps
@@ -93,6 +104,9 @@ Deno.serve(async (req: Request) => {
     console.log('[auth] computed:', computedHashStr)
     console.log('[auth] client:  ', hash)
     console.log('[auth] match:', computedHashStr === hash)
+    console.log('[auth] key hex (first 32 bytes):', [...keyData].map(b => b.toString(16).padStart(2, '0')).join(' '))
+    console.log('[auth] key length:', keyData.length)
+    console.log('[auth] dataCheckStr raw (first 200):', JSON.stringify(dataCheckStr.substring(0, 200)))
 
     if (computedHashStr !== hash) {
       return new Response(JSON.stringify({

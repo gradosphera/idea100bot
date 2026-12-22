@@ -31,6 +31,9 @@ export async function postInit(
   platform: 'telegram' | 'max',
 ): Promise<AuthResponse> {
   console.log('[auth] platform:', platform, 'initData.length:', initData.length)
+  console.log('[auth] initData (first 200):', initData.substring(0, 200))
+  console.log('[auth] initData (last 100):', initData.substring(initData.length - 100))
+  console.log('[auth] initData hex (first 50 bytes):', [...new TextEncoder().encode(initData.substring(0, 50))].map(b => b.toString(16).padStart(2, '0')).join(' '))
 
   // Try proxy first if available
   if (proxyUrl) {
