@@ -1,4 +1,4 @@
-// Edge Function: auth-miniapp (v19)
+// Edge Function: auth-miniapp (v20)
 // Принимает initData от Telegram, проверяет подпись HMAC-SHA256, авторизует пользователя.
 
 Deno.serve(async (req: Request) => {
@@ -99,8 +99,9 @@ Deno.serve(async (req: Request) => {
     )
 
     // Для signature используем & разделитель, для hash — \n
+    // Значения декодируем (Telegram SDK декодирует initData)
     const checkStr = isSignature
-      ? params.map(([k, v]) => `${k}=${v}`).join('&')
+      ? params.map(([k, v]) => `${k}=${decodeURIComponent(v)}`).join('&')
       : params.map(([k, v]) => `${k}=${v}`).join('\n')
 
     const hmacKey = await crypto.subtle.importKey(
