@@ -23,13 +23,21 @@ export const supabase = {
   removeAllChannels(...args: Parameters<SupabaseClient['removeAllChannels']>) { return getClient().removeAllChannels(...args) },
 } as SupabaseClient
 
-const AUTH_ENDPOINT = '/functions/v1/auth-miniapp'
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || ''
+
+function getAuthEndpoint(): string {
+  if (!supabaseUrl) {
+    throw new Error('VITE_SUPABASE_URL is required')
+  }
+  return `${supabaseUrl}/functions/v1/auth-miniapp`
+}
 
 export async function postInit(
   initData: string,
   platform: 'telegram' | 'max',
 ): Promise<AuthResponse> {
-  const response = await fetch(AUTH_ENDPOINT, {
+  const endpoint = getAuthEndpoint()
+  const response = await fetch(endpoint, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
