@@ -78,8 +78,8 @@ Deno.serve(async (req: Request) => {
     const startParam = parsedData.get('start_param') || undefined
 
     // Подключаемся к Supabase
-    const supabaseUrl = Deno.env.get('SUPABASE_URL') || ''
-    const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
+    const supabaseUrl = Deno.env.get('DB_URL') || ''
+    const supabaseKey = Deno.env.get('DB_KEY') || ''
     const supabase = await fetch(`${supabaseUrl}/rest/v1/users`, {
       headers: {
         'apikey': supabaseKey,
