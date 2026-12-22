@@ -1,3 +1,6 @@
+// Инициализация WebApp SDK stub'ов (ДО всех остальных импортов)
+import './platform/webAppStubs'
+
 import { MaxUI } from '@maxhub/max-ui'
 import { postInit } from './supabase/auth'
 import { TonConnectUIProvider } from './ton/TonProvider'
