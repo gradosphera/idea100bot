@@ -1,7 +1,6 @@
 import type { AuthResponse } from './types'
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || ''
-const proxyUrl = import.meta.env.VITE_SUPABASE_PROXY_URL || ''
 
 async function tryAuth(endpoint: string, initData: string, platform: 'telegram' | 'max'): Promise<AuthResponse> {
   console.log('[auth] trying:', endpoint)
@@ -36,8 +35,7 @@ export async function postInit(
   console.log('[auth] initData (last 100):', initData.substring(initData.length - 100))
   console.log('[auth] initData hex (first 50 bytes):', [...new TextEncoder().encode(initData.substring(0, 50))].map(b => b.toString(16).padStart(2, '0')).join(' '))
 
-  // Proxy disabled (Vercel 404) — direct to Supabase
-  // if (proxyUrl) { ... }
+  // Direct to Supabase Edge Function (Vercel proxy disabled)
 
   // Fallback: direct Supabase Edge Function
   if (supabaseUrl) {
