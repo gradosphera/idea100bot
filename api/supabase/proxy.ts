@@ -1,5 +1,5 @@
 /**
- * Vercel Edge Function — proxy for Supabase REST API.
+ * Vercel Edge Function — proxy for Supabase REST API and Edge Functions.
  *
  * This bypasses IP-based rate limiting and network restrictions by forwarding
  * requests through the Vercel edge network instead of directly from the user's browser.
@@ -45,17 +45,28 @@ export default async function handler(request: Request): Promise<Response> {
   }
 
   const url = new URL(request.url);
-  const table = url.searchParams.get('table');
-  const method = request.method;
+  const tableParam = url.searchParams.get('table');
 
-  if (!table) {
+  if (!tableParam) {
     return new Response(
       JSON.stringify({ error: 'Missing table parameter' }),
       { status: 400, headers: { 'Content-Type': 'application/json', ...CORS_HEADERS } }
     );
   }
 
-  const supabaseUrl = `${SUPABASE_URL}/rest/v1/${table}`;
+  const method = request.method;
+
+  // Determine target URL — support both REST tables and Edge Functions
+  let targetUrl: string;
+
+  if (tableParam.startsWith('__functions__/')) {
+    // Edge Function: __functions__/v1/auth-miniapp -> /functions/v1/auth-miniapp
+    const fnPath = tableParam.replace('__functions__/', '');
+    targetUrl = `${SUPABASE_URL}/${fnPath}`;
+  } else {
+    // REST table: /rest/v1/TABLE_NAME
+    targetUrl = `${SUPABASE_URL}/rest/v1/${tableParam}`;
+  }
 
   // Build query string from remaining params
   const searchParams = new URLSearchParams();
@@ -66,7 +77,7 @@ export default async function handler(request: Request): Promise<Response> {
   }
 
   const queryString = searchParams.toString();
-  const targetUrl = queryString ? `${supabaseUrl}?${queryString}` : supabaseUrl;
+  const fullTargetUrl = queryString ? `${targetUrl}?${queryString}` : targetUrl;
 
   try {
     const headers = new Headers();
@@ -93,7 +104,7 @@ export default async function handler(request: Request): Promise<Response> {
       }
     }
 
-    const response = await fetch(targetUrl, fetchOptions);
+    const response = await fetch(fullTargetUrl, fetchOptions);
 
     // Forward response headers
     const responseHeaders = new Headers();
