@@ -42,12 +42,12 @@ Deno.serve(async (req: Request) => {
       .join('\n')
 
     // Вычисляем HMAC-SHA256
-    const keyData = new TextEncoder().encode('WebAppData').concat(
-      await crypto.subtle.digest(
-        'SHA-256',
-        new TextEncoder().encode(botToken),
-      ),
+    const webAppDataBytes = new TextEncoder().encode('WebAppData')
+    const botTokenHash = await crypto.subtle.digest(
+      'SHA-256',
+      new TextEncoder().encode(botToken),
     )
+    const keyData = new Uint8Array([...webAppDataBytes, ...new Uint8Array(botTokenHash)])
     const mac = await crypto.subtle.importKey('raw', keyData, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
     const computedHash = await crypto.subtle.sign('HMAC', mac, new TextEncoder().encode(dataCheckStr))
     const computedHashStr = [...new Uint8Array(computedHash)]
