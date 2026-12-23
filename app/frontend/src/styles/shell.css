@@ -9,6 +9,9 @@
   padding: 12px var(--app-page-inset) 24px;
   max-width: var(--app-content-width);
   margin: 0 auto;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
 }
 
 .screen[hidden] { display: none; }

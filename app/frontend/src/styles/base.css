@@ -11,11 +11,16 @@
 }
 
 html,
-body,
-#root {
+body {
   margin: 0;
   height: 100%;
   overflow: hidden;
+}
+
+#root {
+  height: 100%;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 body {
