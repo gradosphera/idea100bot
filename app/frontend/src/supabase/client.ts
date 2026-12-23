@@ -65,10 +65,15 @@ function createProxyFetcher(): typeof globalThis.fetch {
 function getClient(): SupabaseClient {
   if (!_supabase) {
     if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
-      throw new Error('VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are required')
+      console.error('[Supabase] Missing credentials:', {
+        hasUrl: !!SUPABASE_URL,
+        hasKey: !!SUPABASE_ANON_KEY,
+      })
+      throw new Error(
+        'VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY must be set. ' +
+        'Check .env file or environment variables.'
+      )
     }
-
-    const customFetcher = createProxyFetcher()
 
     _supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
       auth: {
@@ -76,7 +81,7 @@ function getClient(): SupabaseClient {
         persistSession: false,
       },
       global: {
-        fetch: customFetcher,
+        fetch: createProxyFetcher(),
       },
     })
   }

@@ -35,3 +35,6 @@ app/frontend/public/icon-192.png
 
 # GigaCode plans
 .gigacode_vsc/plans/
+
+# Local environment files with secrets
+app/frontend/.env
