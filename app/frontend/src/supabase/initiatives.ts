@@ -122,7 +122,6 @@ export async function getInitiative(id: number): Promise<InitiativeDetail> {
     .from('initiatives')
     .select('*')
     .eq('id', id)
-    .neq('moderator_status', 'rejected')
     .single()
 
   if (initError) throw initError

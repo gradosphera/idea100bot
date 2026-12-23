@@ -120,6 +120,35 @@ export function InitiativeDetail({
     )
   }
 
+  // Показываем сообщение если инициатива отклонена
+  if (initiative.moderator_status === 'rejected') {
+    return (
+      <div className="post-detail">
+        <div className="post-detail__scroll">
+          <div className="post-detail__content">
+            <h1>{initiative.title}</h1>
+            <div className="post-detail__tags">
+              <span
+                className="post-detail__status"
+                style={{ backgroundColor: '#ffebee', color: '#c62828' }}
+              >
+                ❌ Отклонена
+              </span>
+            </div>
+            <div className="post-detail__section">
+              <p>К сожалению, ваша инициатива не прошла модерацию и была отклонена.</p>
+            </div>
+            <div className="board-state">
+              <button type="button" onClick={onClose}>
+                Назад
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   const stageLabels: Record<string, string> = {
     pre_forum: 'До форума',
     forum_offline: 'Очный форум',
