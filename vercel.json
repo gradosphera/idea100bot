@@ -1,13 +1,6 @@
 {
-  "functions": {
-    "api/supabase/proxy.ts": {
-      "runtime": "edge"
-    }
-  },
   "rewrites": [
-    {
-      "source": "/api/supabase/proxy",
-      "destination": "/api/supabase/proxy"
-    }
+    { "source": "/api/supabase/proxy", "destination": "/api/supabase/proxy.ts" },
+    { "source": "/(.*)", "destination": "/$1" }
   ]
 }

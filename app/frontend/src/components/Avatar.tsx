@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { avatarPath, fetchAvatar } from '../api/index'
+import { fetchAvatar } from '../api/index'
 
 type Props = {
   name: string
@@ -22,7 +22,12 @@ export function Avatar({ name, className, path, photoURL }: Props) {
     setFailed(false)
     setObjectURL('')
     if (showDirect) return
-    void fetchAvatar(path ?? avatarPath())
+    // Не запрашиваем серверный аватар если нет photoURL — сразу показываем инициалы
+    if (!path) {
+      setFailed(true)
+      return
+    }
+    void fetchAvatar(path)
       .then((blob) => {
         currentObjectURL = URL.createObjectURL(blob)
         if (cancelled) {

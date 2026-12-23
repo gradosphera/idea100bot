@@ -1,34 +1,18 @@
 /**
- * Vercel Edge Function — proxy for Supabase REST API and Edge Functions.
+ * API route — proxy for Supabase REST API.
  *
  * This bypasses IP-based rate limiting and network restrictions by forwarding
  * requests through the Vercel edge network instead of directly from the user's browser.
- *
- * Deploy to Vercel with: vercel --prod
- * Required env vars: SUPABASE_URL, SUPABASE_ANON_KEY
  */
 
-export const config = {
-  runtime: 'edge',
-};
-
-declare global {
-  namespace NodeJS {
-    interface ProcessEnv {
-      SUPABASE_URL: string;
-      SUPABASE_ANON_KEY: string;
-    }
-  }
-}
-
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, apikey, Authorization, Prefer',
-  'Access-Control-Max-Age': '86400',
-};
-
 export default async function handler(request: Request): Promise<Response> {
+  const CORS_HEADERS = {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, apikey, Authorization, Prefer, Range',
+    'Access-Control-Expose-Headers': 'content-range',
+  };
+
   // Handle CORS preflight
   if (request.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -56,15 +40,13 @@ export default async function handler(request: Request): Promise<Response> {
 
   const method = request.method;
 
-  // Determine target URL — support both REST tables and Edge Functions
+  // Determine target URL
   let targetUrl: string;
 
   if (tableParam.startsWith('__functions__/')) {
-    // Edge Function: __functions__/v1/auth-miniapp -> /functions/v1/auth-miniapp
     const fnPath = tableParam.replace('__functions__/', '');
     targetUrl = `${SUPABASE_URL}/${fnPath}`;
   } else {
-    // REST table: /rest/v1/TABLE_NAME
     targetUrl = `${SUPABASE_URL}/rest/v1/${tableParam}`;
   }
 
@@ -85,10 +67,13 @@ export default async function handler(request: Request): Promise<Response> {
     headers.set('Authorization', `Bearer ${SUPABASE_ANON}`);
     headers.set('Content-Type', 'application/json');
 
-    // Forward Prefer header if present
-    const preferHeader = request.headers.get('Prefer');
-    if (preferHeader) {
-      headers.set('Prefer', preferHeader);
+    // Forward all relevant headers
+    const forwardedHeaders = ['Prefer', 'Range', 'If-None-Match'];
+    for (const h of forwardedHeaders) {
+      const val = request.headers.get(h);
+      if (val) {
+        headers.set(h, val);
+      }
     }
 
     const fetchOptions: RequestInit = {
@@ -110,13 +95,11 @@ export default async function handler(request: Request): Promise<Response> {
     const responseHeaders = new Headers();
     responseHeaders.set('Content-Type', response.headers.get('Content-Type') || 'application/json');
 
-    // Forward content-range for count
     const contentRange = response.headers.get('content-range');
     if (contentRange) {
       responseHeaders.set('content-range', contentRange);
     }
 
-    // Forward CORS headers
     Object.entries(CORS_HEADERS).forEach(([key, value]) => {
       responseHeaders.set(key, value);
     });
