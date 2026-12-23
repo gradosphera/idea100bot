@@ -10,7 +10,7 @@ const PAGE_SIZE = 20
 
 export async function listPosts(
   type: 'all' | 'suggestion' | 'bug' | 'mine',
-  sort: 'rating' | 'newest' = 'rating',
+  _sort: 'rating' | 'newest' = 'rating',
   query = '',
   limit: number = PAGE_SIZE,
   cursor?: string,
@@ -18,7 +18,7 @@ export async function listPosts(
   let queryBuilder = supabase
     .from('posts')
     .select('*', { count: 'exact' })
-    .order(sort === 'rating' ? 'votes_count' : 'created_at', { ascending: false })
+    .order('created_at', { ascending: false })
     .limit(limit)
 
   if (cursor) {

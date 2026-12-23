@@ -26,8 +26,6 @@ export interface Initiative {
   platform: string
   author_name: string | null
   user_id: string | null
-  votes_count: number
-  comments_count: number
   created_at: string
 }
 
@@ -76,7 +74,7 @@ const PAGE_SIZE = 20
 
 export async function listInitiatives(
   track?: InitiativeTrack,
-  sort: 'rating' | 'newest' = 'rating',
+  _sort: 'rating' | 'newest' = 'rating',
   query = '',
   limit: number = PAGE_SIZE,
   cursor?: string,
@@ -84,7 +82,7 @@ export async function listInitiatives(
   let queryBuilder = supabase
     .from('initiatives')
     .select('*', { count: 'exact' })
-    .order(sort === 'rating' ? 'votes_count' : 'created_at', { ascending: false })
+    .order('created_at', { ascending: false })
     .limit(limit)
 
   if (cursor) {

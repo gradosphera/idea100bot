@@ -130,8 +130,8 @@ export function PostDetail({
           </article>
 
           <div className="post-detail__actions">
-            <span className="post-detail__vote-count">▲ {post.votes_count}</span>
-            <span className="post-detail__comment-count">💬 {post.comments_count}</span>
+            <span className="post-detail__vote-count">▲ 0</span>
+            <span className="post-detail__comment-count">💬 0</span>
             <button type="button" onClick={handleCopyLink}>
               Ссылка
             </button>
@@ -142,7 +142,7 @@ export function PostDetail({
 
           <section className="post-comments">
             <h2>
-              Комментарии {post.comments_count > 0 && <span>({post.comments_count})</span>}
+              Комментарии {comments.length > 0 && <span>({comments.length})</span>}
             </h2>
 
             {comments.length === 0 ? (

@@ -192,13 +192,13 @@ export function InitiativeDetail({
           <div className="post-detail__actions">
             <button
               type="button"
-              className={`post-detail__vote-btn ${initiative.votes_count > 0 ? 'post-detail__vote-btn--voted' : ''}`}
+              className="post-detail__vote-btn"
               onClick={handleVote}
               disabled={voting}
             >
-              ▲ {initiative.votes_count}
+              ▲ 0
             </button>
-            <span className="post-detail__comment-count">💬 {initiative.comments_count}</span>
+            <span className="post-detail__comment-count">💬 0</span>
             <button type="button" onClick={handleCopyLink}>
               Ссылка
             </button>
@@ -210,7 +210,7 @@ export function InitiativeDetail({
           {/* Комментарии */}
           <section className="post-comments">
             <h2>
-              Комментарии {initiative.comments_count > 0 && <span>({initiative.comments_count})</span>}
+              Комментарии {comments.length > 0 && <span>({comments.length})</span>}
             </h2>
 
             {comments.length === 0 ? (

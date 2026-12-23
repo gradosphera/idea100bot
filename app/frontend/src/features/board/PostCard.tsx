@@ -45,8 +45,8 @@ export const PostCard = memo(function PostCard({
             <span className="post-card__date">{date}</span>
           </span>
           <span className="post-card__stats">
-            <span title="Голоса">▲ {post.votes_count}</span>
-            <span title="Комментарии">💬 {post.comments_count}</span>
+            <span title="Голоса">▲ 0</span>
+            <span title="Комментарии">💬 0</span>
           </span>
         </span>
       </span>

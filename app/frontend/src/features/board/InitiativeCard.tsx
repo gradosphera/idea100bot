@@ -68,8 +68,8 @@ export const InitiativeCard = memo(function InitiativeCard({
             <span className="initiative-card__date">{date}</span>
           </span>
           <span className="initiative-card__stats">
-            <span title="Голоса">▲ {initiative.votes_count}</span>
-            <span title="Комментарии">💬 {initiative.comments_count}</span>
+            <span title="Голоса">▲ 0</span>
+            <span title="Комментарии">💬 0</span>
           </span>
         </span>
 

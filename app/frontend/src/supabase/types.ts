@@ -34,8 +34,6 @@ export interface Post {
   status: PostStatus
   title: string
   description: string
-  votes_count: number
-  comments_count: number
   blago_reward_sent: boolean
   created_at: string
   author?: {
