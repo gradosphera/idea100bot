@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import type { AuthResponse } from '../supabase/types'
 import { Avatar } from '../components/Avatar'
-import { Board } from '../features/board/Board'
+import { BoardWithDetail } from '../features/board/Board'
 import { InitiativeWizard } from '../features/board/InitiativeWizard'
 import { ProfilePage } from '../features/profile/ProfilePage'
 import { useExperimentalFeatures } from './experimental-features'
@@ -44,7 +44,7 @@ export function Main({
     <div className="app-shell">
       <div className="screen" hidden={tab !== 'board'}>
         <section className="screen__body">
-          <Board
+          <BoardWithDetail
             active={tab === 'board'}
             user={user}
             miniAppURL={miniAppURL}
