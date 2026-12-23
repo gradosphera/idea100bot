@@ -1,9 +1,14 @@
 /**
- * API route — proxy for Supabase REST API.
+ * Vercel Edge Function — proxy for Supabase REST API.
  *
  * This bypasses IP-based rate limiting and network restrictions by forwarding
  * requests through the Vercel edge network instead of directly from the user's browser.
  */
+
+export const config = {
+  runtime: 'edge',
+  path: '/api/supabase/proxy',
+};
 
 export default async function handler(request: Request): Promise<Response> {
   const CORS_HEADERS = {
