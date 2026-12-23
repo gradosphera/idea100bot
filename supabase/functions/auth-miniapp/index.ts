@@ -1,4 +1,4 @@
-// Edge Function: auth-miniapp (v26)
+// Edge Function: auth-miniapp (v27)
 // Принимает initData от Telegram, проверяет подпись HMAC-SHA256, авторизует пользователя.
 
 Deno.serve(async (req: Request) => {
@@ -58,19 +58,6 @@ Deno.serve(async (req: Request) => {
     // Сортируем по key (lexicographic)
     params.sort((a, b) => a[0].localeCompare(b[0]))
 
-    console.log('[auth] paramsStr (first 200):', paramsStr.substring(0, 200))
-    console.log('[auth] paramsStr length:', paramsStr.length)
-
-    // Формируем dataCheckStr: key=value\nkey=value
-    // ВАЖНО: value — это URL-encoded строка, НЕ декодируем!
-    const dataCheckStr = params.map(([k, v]) => `${k}=${v}`).join('\n')
-
-    console.log('[auth] dataCheckStr (first 200):', dataCheckStr.substring(0, 200))
-    console.log('[auth] hash from client:', hash)
-    console.log('[auth] dataCheckStr length:', dataCheckStr.length)
-    console.log('[auth] dataCheckStr hex (first 100 bytes):', [...new TextEncoder().encode(dataCheckStr.substring(0, 100))].map(b => b.toString(16).padStart(2, '0')).join(' '))
-    console.log('[auth] botToken length:', botToken.length)
-    console.log('[auth] botToken starts with:', botToken.substring(0, 10))
     console.log('[auth] params count:', params.length)
     console.log('[auth] first 3 params:', params.slice(0, 3))
 
