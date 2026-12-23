@@ -60,10 +60,12 @@ function getClient(): SupabaseClient {
   return _supabase
 }
 
+const client = getClient()
+
 export const supabase = {
-  get from() { return getClient().from },
-  get auth() { return getClient().auth },
-  channel(...args: Parameters<SupabaseClient['channel']>) { return getClient().channel(...args) },
-  removeChannel(...args: Parameters<SupabaseClient['removeChannel']>) { return getClient().removeChannel(...args) },
-  removeAllChannels(...args: Parameters<SupabaseClient['removeAllChannels']>) { return getClient().removeAllChannels(...args) },
+  get from() { return client.from.bind(client) },
+  get auth() { return client.auth },
+  channel(...args: Parameters<SupabaseClient['channel']>) { return client.channel(...args) },
+  removeChannel(...args: Parameters<SupabaseClient['removeChannel']>) { return client.removeChannel(...args) },
+  removeAllChannels(...args: Parameters<SupabaseClient['removeAllChannels']>) { return client.removeAllChannels(...args) },
 } as SupabaseClient
