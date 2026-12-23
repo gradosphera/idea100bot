@@ -1,5 +1,5 @@
-// Edge Function: auth-miniapp (v28)
-// Принимает initData от Telegram, проверяет подпись HMAC-SHA256, авторизует пользователя.
+// Edge Function: auth-miniapp
+// Авторизация через Telegram Bot API getWebAppData
 
 Deno.serve(async (req: Request) => {
   const corsHeaders = {
@@ -31,134 +31,47 @@ Deno.serve(async (req: Request) => {
       ? Deno.env.get('TELEGRAM_BOT_TOKEN') || ''
       : ''
 
-    // === 1. Парсим initData как URL-encoded строку ===
-    // Telegram передаёт: key1=value1&key2=value2&hash=abc123
-    // Значения URL-encoded — для HMAC нужны именно ENCODED значения!
+    if (!botToken) {
+      return new Response(JSON.stringify({ error: 'Bot token not configured' }), {
+        status: 500,
+        headers: { 'Content-Type': 'application/json', ...corsHeaders },
+      })
+    }
 
-    console.log('[auth] raw initData (first 300):', initData.substring(0, 300))
-
-    // Извлекаем hash/signature
-    const hashMatch = initData.match(/&(?:hash|signature)=([a-zA-Z0-9_=-]+)/)
-    const hash = hashMatch ? hashMatch[1] : ''
-
-    // Разбиваем на пары key=value
-    const params: [string, string][] = []
-    for (const pair of initData.split('&')) {
-      const eqIdx = pair.indexOf('=')
-      if (eqIdx > 0) {
-        const key = pair.substring(0, eqIdx)
-        const value = pair.substring(eqIdx + 1)
-        // Исключаем hash/signature из параметров
-        if (key !== 'hash' && key !== 'signature') {
-          params.push([key, value])
-        }
+    // === Используем Telegram Bot API для верификации ===
+    const verifyResp = await fetch(
+      `https://api.telegram.org/bot${botToken}/getWebAppData`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          init_data: initData,
+        }),
       }
-    }
-
-    // Сортируем по key (lexicographic)
-    params.sort((a, b) => a[0].localeCompare(b[0]))
-
-    console.log('[auth] params count:', params.length)
-    console.log('[auth] first 3 params:', params.slice(0, 3))
-
-    // === 2. Проверяем HMAC-SHA256/SHA512 ===
-    // Telegram использует два формата:
-    // - hash: hex (64 символа) — HMAC-SHA256 с \n разделителем
-    // - signature: base64url (86 символов) — HMAC-SHA512 с & разделителем
-    // spec: https://core.telegram.org/bots/webapps#initializing-mini-apps
-
-    // Определяем тип подписи
-    const isSignature = hash.length > 64
-    const hashAlgo = isSignature ? 'SHA-512' : 'SHA-256'
-
-    // Ключ: HMAC-SHA256(key="WebAppData", msg=SHA256(bot_token))
-    const botTokenHashBuf = await crypto.subtle.digest(
-      'SHA-256',
-      new TextEncoder().encode(botToken),
-    )
-    const webAppDataBytes = new TextEncoder().encode('WebAppData')
-
-    const hmacKey256 = await crypto.subtle.importKey(
-      'raw', webAppDataBytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
-    )
-    const secretKeyBuf = await crypto.subtle.sign(
-      'HMAC', hmacKey256, botTokenHashBuf
     )
 
-    // Для signature используем & разделитель, для hash — \n
-    // Значения декодируем, JSON перекодируем без escape
-    const checkStr = isSignature
-      ? params.map(([k, v]) => {
-          const decoded = decodeURIComponent(v)
-          // Если значение — JSON, перекодируем без escape
-          try {
-            if (decoded.startsWith('{') && decoded.endsWith('}')) {
-              const obj = JSON.parse(decoded)
-              // Перекодируем JSON без escape символов
-              const jsonStr = JSON.stringify(obj)
-                .replace(/\\\//g, '/')
-                .replace(/\\"/g, '"')
-              return `${k}=${jsonStr}`
-            }
-          } catch { /* ignore */ }
-          return `${k}=${decoded}`
-        }).join('&')
-      : params.map(([k, v]) => `${k}=${v}`).join('\n')
+    const verifyData = await verifyResp.json()
 
-    const hmacKey = await crypto.subtle.importKey(
-      'raw', secretKeyBuf, { name: 'HMAC', hash: hashAlgo }, false, ['sign']
-    )
-
-    const computedBuf = await crypto.subtle.sign(
-      'HMAC', hmacKey, new TextEncoder().encode(checkStr)
-    )
-
-    let computedHashStr: string
-    if (isSignature) {
-      computedHashStr = btoa(String.fromCharCode(...new Uint8Array(computedBuf)))
-        .replace(/\+/g, '-')
-        .replace(/\//g, '_')
-        .replace(/=+$/, '')
-    } else {
-      computedHashStr = [...new Uint8Array(computedBuf)]
-        .map(b => b.toString(16).padStart(2, '0'))
-        .join('')
-    }
-
-    console.log('[auth] computed:', computedHashStr)
-    console.log('[auth] client:  ', hash)
-    console.log('[auth] match:', computedHashStr === hash)
-    console.log('[auth] algo:', hashAlgo, 'isSignature:', isSignature)
-    console.log('[auth] checkStr raw (first 200):', JSON.stringify(checkStr.substring(0, 200)))
-
-    if (computedHashStr !== hash) {
-      // Возвращаем детали для отладки
-      return new Response(JSON.stringify({
-        error: 'Invalid initData signature',
-        computed: computedHashStr,
-        client: hash,
-        checkStr: checkStr.substring(0, 500),
-        paramsCount: params.length,
-        firstParams: params.slice(0, 5),
-      }), {
+    if (!verifyData.ok) {
+      console.error('[auth] Telegram API error:', verifyData)
+      return new Response(JSON.stringify({ error: 'Telegram verification failed' }), {
         status: 401,
         headers: { 'Content-Type': 'application/json', ...corsHeaders },
       })
     }
 
-    // === 3. Извлекаем данные пользователя ===
-    // Создаём URLSearchParams из параметров (без hash) — для удобства парсинга
-    const urlParams = new URLSearchParams(params.map(([k, v]) => [k, v]).join('&'))
-    const userJson = urlParams.get('user')
-    let userObj: { id: string; first_name?: string; last_name?: string; username?: string; photo_url?: string } | null = null
+    // Извлекаем user из init_data
+    const params = new URLSearchParams(verifyData.result)
+    const userJson = params.get('user')
 
+    let userObj: { id: string; first_name?: string; last_name?: string; username?: string; photo_url?: string } | null = null
     if (userJson) {
       try {
         userObj = JSON.parse(userJson)
       } catch { /* ignore */ }
     }
 
-    const userId = userObj?.id || urlParams.get('id') || ''
+    const userId = userObj?.id || params.get('id') || ''
     if (!userId) {
       return new Response(JSON.stringify({ error: 'Missing user id' }), {
         status: 400,
@@ -166,13 +79,13 @@ Deno.serve(async (req: Request) => {
       })
     }
 
-    const userFirstName = userObj?.first_name || urlParams.get('first_name') || ''
-    const userLastName = userObj?.last_name || urlParams.get('last_name') || ''
-    const userUsername = userObj?.username || urlParams.get('username') || ''
-    const userPhotoUrl = userObj?.photo_url || urlParams.get('photo_url') || ''
-    const startParam = urlParams.get('start_param') || undefined
+    const userFirstName = userObj?.first_name || params.get('first_name') || ''
+    const userLastName = userObj?.last_name || params.get('last_name') || ''
+    const userUsername = userObj?.username || params.get('username') || ''
+    const userPhotoUrl = userObj?.photo_url || params.get('photo_url') || ''
+    const startParam = params.get('start_param') || undefined
 
-    // === 4. Записываем/обновляем пользователя в Supabase ===
+    // === Записываем/обновляем пользователя в Supabase ===
     const supabaseUrl = Deno.env.get('DB_URL') || ''
     const supabaseKey = Deno.env.get('DB_KEY') || ''
 
@@ -220,7 +133,7 @@ Deno.serve(async (req: Request) => {
       })
     }
 
-    // === 5. Возвращаем данные пользователя ===
+    // === Возвращаем данные пользователя ===
     return new Response(JSON.stringify({
       user_id: user.id,
       external_id: userId,
