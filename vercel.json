@@ -1,4 +1,11 @@
 {
+  "buildCommand": "",
+  "outputDirectory": "app/frontend/dist",
+  "functions": {
+    "api/proxy.ts": {
+      "runtime": "nodejs20.x"
+    }
+  },
   "rewrites": [
     { "source": "/api/supabase/proxy", "destination": "/api/proxy.ts" },
     { "source": "/(.*)", "destination": "/$1" }
