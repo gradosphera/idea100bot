@@ -70,61 +70,78 @@ Deno.serve(async (req: Request) => {
 
     let user: any
 
-    const resp = await fetch(`${supabaseUrl}/rest/v1/users`, {
-      method: 'POST',
-      headers: {
-        'apikey': supabaseKey,
-        'Authorization': `Bearer ${supabaseKey}`,
-        'Content-Type': 'application/json',
-        'Prefer': 'resolution=merge-upsert,return=representation',
-      },
-      body: JSON.stringify({
-        platform,
-        external_id: userId,
-        username: userUsername || null,
-        first_name: userFirstName || null,
-        last_name: userLastName || null,
-        photo_url: userPhotoUrl || null,
-      }),
-    })
+    // Сначала ищем существующего пользователя
+    const getResp = await fetch(
+      `${supabaseUrl}/rest/v1/users?platform=eq.${platform}&external_id=eq.${userId}&select=*`,
+      {
+        method: 'GET',
+        headers: {
+          'apikey': supabaseKey,
+          'Authorization': `Bearer ${supabaseKey}`,
+        },
+      }
+    )
 
-    if (!resp.ok) {
-      const errText = await resp.text()
-      console.error('[auth] upsert failed:', resp.status, errText.substring(0, 300))
-      // Если пользователь уже существует, получим его
-      if (resp.status === 409 || resp.status === 400) {
-        const getResp = await fetch(
-          `${supabaseUrl}/rest/v1/users?platform=eq.${platform}&external_id=eq.${userId}&select=*`,
+    if (getResp.ok) {
+      const users = await getResp.json()
+      if (users.length > 0) {
+        // Обновляем существующего
+        const existingUser = users[0]
+        const updateResp = await fetch(
+          `${supabaseUrl}/rest/v1/users?id=eq.${existingUser.id}`,
           {
-            method: 'GET',
+            method: 'PATCH',
             headers: {
               'apikey': supabaseKey,
               'Authorization': `Bearer ${supabaseKey}`,
+              'Content-Type': 'application/json',
+              'Prefer': 'return=representation',
             },
+            body: JSON.stringify({
+              username: userUsername || null,
+              first_name: userFirstName || null,
+              last_name: userLastName || null,
+              photo_url: userPhotoUrl || null,
+            }),
           }
         )
-        if (getResp.ok) {
-          const users = await getResp.json()
-          if (users.length > 0) {
-            user = users[0]
-          }
+        if (updateResp.ok) {
+          user = await updateResp.json()
+        } else {
+          user = existingUser
         }
       }
-      if (!user) {
-        return new Response(JSON.stringify({ error: 'User upsert failed', detail: errText.substring(0, 200) }), {
+    }
+
+    // Если не нашли — создаём нового
+    if (!user) {
+      const createResp = await fetch(`${supabaseUrl}/rest/v1/users`, {
+        method: 'POST',
+        headers: {
+          'apikey': supabaseKey,
+          'Authorization': `Bearer ${supabaseKey}`,
+          'Content-Type': 'application/json',
+          'Prefer': 'return=representation',
+        },
+        body: JSON.stringify({
+          platform,
+          external_id: userId,
+          username: userUsername || null,
+          first_name: userFirstName || null,
+          last_name: userLastName || null,
+          photo_url: userPhotoUrl || null,
+        }),
+      })
+
+      if (!createResp.ok) {
+        const errText = await createResp.text()
+        console.error('[auth] create failed:', resp.status, errText.substring(0, 300))
+        return new Response(JSON.stringify({ error: 'User creation failed', detail: errText.substring(0, 200) }), {
           status: 500,
           headers: { 'Content-Type': 'application/json', ...corsHeaders },
         })
       }
-    } else {
-      try {
-        user = await resp.json()
-      } catch {
-        return new Response(JSON.stringify({ error: 'Parse error' }), {
-          status: 500,
-          headers: { 'Content-Type': 'application/json', ...corsHeaders },
-        })
-      }
+      user = await createResp.json()
     }
 
     // === Возвращаем данные пользователя ===
