@@ -1,5 +1,5 @@
 // Edge Function: auth-miniapp
-// Авторизация через Telegram Bot API getWebAppData
+// Авторизация через Telegram WebApp initData
 
 Deno.serve(async (req: Request) => {
   const corsHeaders = {
@@ -38,23 +38,32 @@ Deno.serve(async (req: Request) => {
       })
     }
 
-    // === Используем Telegram Bot API для верификации ===
+    // === Верификация initData через Telegram Bot API ===
+    // Используем getWebAppData для проверки подписи
     const verifyResp = await fetch(
       `https://api.telegram.org/bot${botToken}/getWebAppData`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          init_data: initData,
-        }),
+        body: JSON.stringify({ init_data: initData }),
       }
     )
 
-    const verifyData = await verifyResp.json()
+    const verifyText = await verifyResp.text()
+    let verifyData: { ok: boolean; result?: string; description?: string }
+
+    try {
+      verifyData = JSON.parse(verifyText)
+    } catch {
+      return new Response(JSON.stringify({ error: 'Telegram API error', detail: verifyText.substring(0, 200) }), {
+        status: 500,
+        headers: { 'Content-Type': 'application/json', ...corsHeaders },
+      })
+    }
 
     if (!verifyData.ok) {
       console.error('[auth] Telegram API error:', verifyData)
-      return new Response(JSON.stringify({ error: 'Telegram verification failed' }), {
+      return new Response(JSON.stringify({ error: 'Telegram verification failed', detail: verifyData.description }), {
         status: 401,
         headers: { 'Content-Type': 'application/json', ...corsHeaders },
       })
