@@ -81,7 +81,7 @@ export async function listInitiatives(
 ): Promise<{ items: Initiative[]; total: number; next_cursor?: string }> {
   let queryBuilder = supabase
     .from('initiatives')
-    .select('*', { count: 'exact' })
+    .select('*')
     .order('created_at', { ascending: false })
     .limit(limit)
 
@@ -100,7 +100,7 @@ export async function listInitiatives(
     queryBuilder = queryBuilder.ilike('title', `%${query}%`)
   }
 
-  const { data: initData, error, count } = await queryBuilder
+  const { data: initData, error } = await queryBuilder
 
   if (error) throw error
 
@@ -108,7 +108,7 @@ export async function listInitiatives(
 
   return {
     items,
-    total: count || 0,
+    total: items.length,
     next_cursor: items.length > 0 ? items[items.length - 1].created_at : undefined,
   }
 }

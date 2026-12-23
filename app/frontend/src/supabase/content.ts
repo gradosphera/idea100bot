@@ -17,7 +17,7 @@ export async function listPosts(
 ): Promise<{ items: Post[]; total: number; next_cursor?: string }> {
   let queryBuilder = supabase
     .from('posts')
-    .select('*', { count: 'exact' })
+    .select('*')
     .order('created_at', { ascending: false })
     .limit(limit)
 
@@ -37,7 +37,7 @@ export async function listPosts(
     queryBuilder = queryBuilder.ilike('title', `%${query}%`)
   }
 
-  const { data: postsData, error, count } = await queryBuilder
+  const { data: postsData, error } = await queryBuilder
 
   if (error) throw error
 
@@ -65,7 +65,7 @@ export async function listPosts(
 
   return {
     items,
-    total: count || 0,
+    total: items.length,
     next_cursor: items.length > 0 ? items[items.length - 1].created_at : undefined,
   }
 }
