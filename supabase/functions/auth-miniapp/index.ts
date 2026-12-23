@@ -68,6 +68,8 @@ Deno.serve(async (req: Request) => {
       })
     }
 
+    let user: any
+
     const resp = await fetch(`${supabaseUrl}/rest/v1/users`, {
       method: 'POST',
       headers: {
@@ -75,6 +77,7 @@ Deno.serve(async (req: Request) => {
         'Authorization': `Bearer ${supabaseKey}`,
         'Content-Type': 'application/json',
         'Prefer': 'resolution=merge-upsert',
+        'Conflict:': 'ignore',
       },
       body: JSON.stringify({
         platform,
@@ -89,20 +92,40 @@ Deno.serve(async (req: Request) => {
     if (!resp.ok) {
       const errText = await resp.text()
       console.error('[auth] upsert failed:', resp.status, errText.substring(0, 300))
-      return new Response(JSON.stringify({ error: 'User upsert failed', detail: errText.substring(0, 200) }), {
-        status: 500,
-        headers: { 'Content-Type': 'application/json', ...corsHeaders },
-      })
-    }
-
-    let user: any
-    try {
-      user = await resp.json()
-    } catch {
-      return new Response(JSON.stringify({ error: 'Parse error' }), {
-        status: 500,
-        headers: { 'Content-Type': 'application/json', ...corsHeaders },
-      })
+      // Если пользователь уже существует, получим его
+      if (resp.status === 409 || resp.status === 400) {
+        const getResp = await fetch(
+          `${supabaseUrl}/rest/v1/users?platform=eq.${platform}&external_id=eq.${userId}&select=*`,
+          {
+            method: 'GET',
+            headers: {
+              'apikey': supabaseKey,
+              'Authorization': `Bearer ${supabaseKey}`,
+            },
+          }
+        )
+        if (getResp.ok) {
+          const users = await getResp.json()
+          if (users.length > 0) {
+            user = users[0]
+          }
+        }
+      }
+      if (!user) {
+        return new Response(JSON.stringify({ error: 'User upsert failed', detail: errText.substring(0, 200) }), {
+          status: 500,
+          headers: { 'Content-Type': 'application/json', ...corsHeaders },
+        })
+      }
+    } else {
+      try {
+        user = await resp.json()
+      } catch {
+        return new Response(JSON.stringify({ error: 'Parse error' }), {
+          status: 500,
+          headers: { 'Content-Type': 'application/json', ...corsHeaders },
+        })
+      }
     }
 
     // === Возвращаем данные пользователя ===
