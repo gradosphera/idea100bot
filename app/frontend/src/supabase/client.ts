@@ -4,19 +4,13 @@ let _supabase: SupabaseClient | null = null
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY
-const PROXY_URL = import.meta.env.VITE_SUPABASE_PROXY_URL
 
-/**
- * Custom fetcher that routes requests through the Vercel proxy.
- * This bypasses IP-based rate limiting and network restrictions.
- */
-function createProxyFetcher(): typeof globalThis.fetch {
+function createFetcher(): typeof globalThis.fetch {
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
     throw new Error('VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are required')
   }
 
   return async (input: RequestInfo | URL, options: RequestInit = {}) => {
-    // Convert input to URL
     let url: URL
     if (input instanceof Request) {
       url = new URL(input.url)
@@ -26,37 +20,15 @@ function createProxyFetcher(): typeof globalThis.fetch {
       url = new URL(input, `http://localhost`)
     }
 
-    if (!PROXY_URL) {
-      // Fallback: direct Supabase connection
-      const table = url.pathname.split('/').pop() || ''
-      const fullUrl = `${SUPABASE_URL}/rest/v1/${table}${url.search}`
-      return fetch(fullUrl, {
-        ...options,
-        headers: {
-          ...options.headers,
-          apikey: SUPABASE_ANON_KEY,
-          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-        },
-      })
-    }
-
-    // Build query string from URL
     const table = url.pathname.split('/').pop() || ''
-    const searchParams = new URLSearchParams(url.search)
+    const fullUrl = `${SUPABASE_URL}/rest/v1/${table}${url.search}`
 
-    // Forward all params except 'table' (which is the table name)
-    const proxyParams = new URLSearchParams()
-    for (const [key, value] of searchParams.entries()) {
-      proxyParams.append(key, value)
-    }
-
-    const proxyUrl = `${PROXY_URL}/api/supabase/proxy?table=${table}&${proxyParams.toString()}`
-
-    return fetch(proxyUrl, {
+    return fetch(fullUrl, {
       ...options,
       headers: {
         ...options.headers,
-        'Content-Type': 'application/json',
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
       },
     })
   }
@@ -81,7 +53,7 @@ function getClient(): SupabaseClient {
         persistSession: false,
       },
       global: {
-        fetch: createProxyFetcher(),
+        fetch: createFetcher(),
       },
     })
   }
