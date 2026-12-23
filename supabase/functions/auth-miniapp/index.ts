@@ -76,8 +76,7 @@ Deno.serve(async (req: Request) => {
         'apikey': supabaseKey,
         'Authorization': `Bearer ${supabaseKey}`,
         'Content-Type': 'application/json',
-        'Prefer': 'resolution=merge-upsert',
-        'Conflict:': 'ignore',
+        'Prefer': 'resolution=merge-upsert,return=representation',
       },
       body: JSON.stringify({
         platform,
