@@ -7,7 +7,7 @@ const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || ''
 const SUPABASE_PROXY_URL = import.meta.env.VITE_SUPABASE_PROXY_URL || ''
 
 /**
- * Forwards a Supabase REST request through the Vercel proxy.
+ * Forwards a Supabase REST request through the proxy.
  * Translates /rest/v1/TABLE?query -> /api/supabase/proxy?table=TABLE&query
  */
 async function proxyFetch(input: string | URL | Request, options: RequestInit = {}): Promise<Response> {
@@ -22,14 +22,16 @@ async function proxyFetch(input: string | URL | Request, options: RequestInit = 
     return fetch(input, options)
   }
 
-  // Build proxy URL: /api/supabase/proxy?table=TABLE&original_params
-  const proxyUrl = new URL('/api/supabase/proxy', SUPABASE_PROXY_URL)
-  proxyUrl.searchParams.set('table', table)
+  // Build proxy URL
+  const proxyBaseUrl = SUPABASE_PROXY_URL.replace(/\/+$/, '')
+  const proxyUrl = `${proxyBaseUrl}/api/supabase/proxy?table=${encodeURIComponent(table)}`
 
-  // Forward all original query params (except those handled by table param)
+  // Forward all original query params
+  const proxyParams = new URLSearchParams()
   for (const [key, value] of parsed.searchParams.entries()) {
-    proxyUrl.searchParams.set(key, value)
+    proxyParams.set(key, value)
   }
+  const fullProxyUrl = `${proxyUrl}&${proxyParams.toString()}`
 
   // Forward headers
   const headers = new Headers(options.headers || {})
@@ -37,13 +39,12 @@ async function proxyFetch(input: string | URL | Request, options: RequestInit = 
   headers.set('Authorization', `Bearer ${SUPABASE_ANON_KEY}`)
   headers.set('Content-Type', 'application/json')
 
-  // Forward Prefer header if present
   const prefer = options.headers && (options.headers as Record<string, string>)['Prefer']
   if (prefer) {
     headers.set('Prefer', prefer)
   }
 
-  const proxyRequest = new Request(proxyUrl.toString(), {
+  const proxyRequest = new Request(fullProxyUrl, {
     method: input instanceof Request ? input.method : (options.method || 'GET'),
     headers,
     body: input instanceof Request ? await input.text() : options.body,
