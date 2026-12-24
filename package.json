@@ -7,6 +7,7 @@
     "pnpm": ">=9.0.0"
   },
   "scripts": {
+    "build": "cd app/frontend && npm install && npm run build",
     "lint": "eslint app/frontend/src app/frontend/vite.config.ts *.config.js",
     "format": "prettier --write \"{app/frontend/src}/**/*.{ts,tsx,js}\" \"*.config.js\" package.json app/frontend/package.json knip.json",
     "format:check": "prettier --check \"{app/frontend/src}/**/*.{ts,tsx,js}\" \"*.config.js\" package.json app/frontend/package.json knip.json",
