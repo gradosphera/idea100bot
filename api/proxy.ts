@@ -3,17 +3,17 @@
  * Free tier, works from any network.
  */
 
-export default {
-  async fetch(request) {
-    const SUPABASE_URL = process.env.SUPABASE_URL || ''
-    const SUPABASE_ANON = process.env.SUPABASE_ANON_KEY || ''
+const CORS_HEADERS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS',
+  'access-control-allow-headers': 'Content-Type, apikey, Authorization, Prefer, Range',
+  'access-control-expose-headers': 'content-range',
+}
 
-    const CORS_HEADERS = {
-      'access-control-allow-origin': '*',
-      'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS',
-      'access-control-allow-headers': 'Content-Type, apikey, Authorization, Prefer, Range',
-      'access-control-expose-headers': 'content-range',
-    }
+export default {
+  async fetch(request, env) {
+    const SUPABASE_URL = env.SUPABASE_URL || ''
+    const SUPABASE_ANON = env.SUPABASE_ANON_KEY || ''
 
     // Handle CORS preflight
     if (request.method === 'OPTIONS') {
@@ -31,7 +31,6 @@ export default {
     }
 
     if (!SUPABASE_URL || !SUPABASE_ANON) {
-      console.error('[proxy] Missing env vars:', { hasUrl: !!SUPABASE_URL, hasKey: !!SUPABASE_ANON })
       return new Response(
         JSON.stringify({ error: 'Server configuration error' }),
         { status: 503, headers: { 'Content-Type': 'application/json', ...CORS_HEADERS } }
@@ -112,7 +111,6 @@ export default {
         headers: responseHeaders,
       })
     } catch (error: any) {
-      console.error('[proxy] Error:', error.message)
       return new Response(
         JSON.stringify({ error: `Network error: ${error.message}` }),
         { status: 502, headers: { 'Content-Type': 'application/json', ...CORS_HEADERS } }
