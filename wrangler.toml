@@ -1,7 +1,7 @@
 name = "supabase-proxy"
 main = "api/proxy.ts"
 compatibility_date = "2024-12-24"
-node_compat = false
+compatibility_flags = ["nodejs_compat"]
 
 [vars]
 SUPABASE_URL = "https://YOUR_PROJECT.supabase.co"
