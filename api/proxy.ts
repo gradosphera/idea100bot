@@ -3,21 +3,24 @@
  * Free tier, works from any network.
  */
 
-const CORS_HEADERS = {
-  'access-control-allow-origin': '*',
-  'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS',
-  'access-control-allow-headers': 'Content-Type, apikey, Authorization, Prefer, Range',
-  'access-control-expose-headers': 'content-range',
-}
-
 export default {
   async fetch(request, env) {
     const SUPABASE_URL = env.SUPABASE_URL || ''
     const SUPABASE_ANON = env.SUPABASE_ANON_KEY || ''
 
-    // Handle CORS preflight
+    // Handle CORS preflight — echo back requested headers
     if (request.method === 'OPTIONS') {
-      return new Response(null, { status: 204, headers: CORS_HEADERS })
+      const requestedHeaders = request.headers.get('access-control-request-headers') || ''
+      return new Response(null, {
+        status: 204,
+        headers: {
+          'access-control-allow-origin': '*',
+          'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS',
+          'access-control-allow-headers': requestedHeaders || 'Content-Type, apikey, Authorization, Prefer, Range',
+          'access-control-expose-headers': 'content-range',
+          'access-control-max-age': '86400',
+        },
+      })
     }
 
     const url = new URL(request.url)
@@ -26,14 +29,14 @@ export default {
     if (!tableParam) {
       return new Response(
         JSON.stringify({ error: 'Missing table parameter' }),
-        { status: 400, headers: { 'Content-Type': 'application/json', ...CORS_HEADERS } }
+        { status: 400, headers: { 'Content-Type': 'application/json' } }
       )
     }
 
     if (!SUPABASE_URL || !SUPABASE_ANON) {
       return new Response(
         JSON.stringify({ error: 'Server configuration error' }),
-        { status: 503, headers: { 'Content-Type': 'application/json', ...CORS_HEADERS } }
+        { status: 503, headers: { 'Content-Type': 'application/json' } }
       )
     }
 
@@ -66,8 +69,8 @@ export default {
       headers.set('Authorization', `Bearer ${SUPABASE_ANON}`)
       headers.set('Content-Type', 'application/json')
 
-      // Forward relevant headers
-      const forwardedHeaders = ['Prefer', 'Range', 'If-None-Match']
+      // Forward all relevant headers from the original request
+      const forwardedHeaders = ['Prefer', 'Range', 'If-None-Match', 'accept-profile']
       for (const h of forwardedHeaders) {
         const val = request.headers.get(h)
         if (val) {
@@ -99,9 +102,9 @@ export default {
         responseHeaders.set('content-range', contentRange)
       }
 
-      Object.entries(CORS_HEADERS).forEach(([key, value]) => {
-        responseHeaders.set(key, value)
-      })
+      // Forward CORS headers
+      responseHeaders.set('access-control-allow-origin', '*')
+      responseHeaders.set('access-control-expose-headers', 'content-range')
 
       const data = await response.text()
 
@@ -113,7 +116,7 @@ export default {
     } catch (error: any) {
       return new Response(
         JSON.stringify({ error: `Network error: ${error.message}` }),
-        { status: 502, headers: { 'Content-Type': 'application/json', ...CORS_HEADERS } }
+        { status: 502, headers: { 'Content-Type': 'application/json' } }
       )
     }
   },
