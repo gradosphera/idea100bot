@@ -2,3 +2,7 @@ name = "supabase-proxy"
 main = "api/proxy.ts"
 compatibility_date = "2024-12-24"
 compatibility_flags = ["nodejs_compat"]
+
+[vars]
+SUPABASE_URL = "https://yqbwfxsczhhaegyhmroz.supabase.co"
+SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlxYndmeHNjemhoYWVneWhtcm96Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwNzI1OTEsImV4cCI6MjExMTY0ODU5MX0.7Z5qBmWHGzfg0I0qCC2mFgqqbzcX78412ljWAdfES3Y"
