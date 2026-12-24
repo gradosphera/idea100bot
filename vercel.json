@@ -1,7 +1,7 @@
 {
   "buildCommand": "pnpm --dir app/frontend build",
   "outputDirectory": "app/frontend/dist",
-  "installCommand": "cd app/frontend && pnpm install --frozen-lockfile",
+  "installCommand": "pnpm --dir app/frontend install --frozen-lockfile",
   "rewrites": [
     { "source": "/(.*)", "destination": "/$1" }
   ]
