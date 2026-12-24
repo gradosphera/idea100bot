@@ -31,7 +31,8 @@ async function proxyFetch(input: string | URL | Request, options: RequestInit = 
   for (const [key, value] of parsed.searchParams.entries()) {
     proxyParams.set(key, value)
   }
-  const fullProxyUrl = `${proxyUrl}&${proxyParams.toString()}`
+  const queryString = proxyParams.toString()
+  const fullProxyUrl = queryString ? `${proxyUrl}&${queryString}` : proxyUrl
 
   // Forward headers
   const headers = new Headers(options.headers || {})
@@ -39,7 +40,15 @@ async function proxyFetch(input: string | URL | Request, options: RequestInit = 
   headers.set('Authorization', `Bearer ${SUPABASE_ANON_KEY}`)
   headers.set('Content-Type', 'application/json')
 
-  const prefer = options.headers && (options.headers as Record<string, string>)['Prefer']
+  // Extract Prefer header from original request (works for Headers, plain objects, and Request)
+  let prefer: string | null = null
+  if (input instanceof Request) {
+    prefer = input.headers.get('Prefer')
+  } else if (options.headers instanceof Headers) {
+    prefer = options.headers.get('Prefer')
+  } else if (options.headers && typeof options.headers === 'object') {
+    prefer = (options.headers as Record<string, string>)['Prefer'] ?? null
+  }
   if (prefer) {
     headers.set('Prefer', prefer)
   }
