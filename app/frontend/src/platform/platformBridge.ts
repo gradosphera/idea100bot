@@ -121,43 +121,51 @@ export function detectPlatform(): Platform {
   // MAX SDK инжектируется синхронно MAX-клиентом с platform/version/deviceName
   // Это самый надёжный признак что мы в MAX
   if (window.WebApp && (
-    window.WebApp.platform ||
-    window.WebApp.deviceName ||
-    window.WebApp.version
+    (window as any).WebApp.platform ||
+    (window as any).WebApp.deviceName ||
+    (window as any).WebApp.version
   )) {
+    console.log('[platform] detected MAX via platform/version/deviceName')
     return 'max'
   }
 
   // Реальные данные от MAX SDK (initData — URL-encoded строка)
-  if (window.WebApp?.initData && window.WebApp.initData.length > 0) {
+  if ((window as any).WebApp?.initData && (window as any).WebApp.initData.length > 0) {
+    console.log('[platform] detected MAX via initData')
     return 'max'
   }
 
   // Реальные данные от Telegram SDK
   if (window.Telegram?.WebApp?.initData && window.Telegram.WebApp.initData.length > 0) {
+    console.log('[platform] detected Telegram via initData')
     return 'telegram'
   }
 
   // initDataUnsafe с реальным пользователем (MAX или Telegram)
-  const maxUser = window.WebApp?.initDataUnsafe?.user
+  const maxUser = (window as any).WebApp?.initDataUnsafe?.user
   const tgUser = window.Telegram?.WebApp?.initDataUnsafe?.user
   if (maxUser && (maxUser as { id?: number }).id) {
+    console.log('[platform] detected MAX via initDataUnsafe.user')
     return 'max'
   }
   if (tgUser && (tgUser as { id?: number }).id) {
+    console.log('[platform] detected Telegram via initDataUnsafe.user')
     return 'telegram'
   }
 
   // Telegram SDK загружен (stub или реальный)
   if (window.Telegram?.WebApp) {
+    console.log('[platform] detected Telegram via Telegram.WebApp stub')
     return 'telegram'
   }
 
   // MAX SDK загружен (stub)
-  if (window.WebApp) {
+  if ((window as any).WebApp) {
+    console.log('[platform] detected MAX via WebApp stub')
     return 'max'
   }
 
+  console.log('[platform] detected web (no SDK)')
   return 'web'
 }
 
