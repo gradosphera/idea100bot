@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Button, Typography } from '@maxhub/max-ui'
 import type { AuthResponse, SupabaseUser } from '../../supabase/types'
 import { TonWalletSection } from './TonWalletSection'
 import { Avatar } from '../../components/Avatar'
@@ -31,8 +32,10 @@ export function ProfilePage({
           photoURL={user.photo_url ?? undefined}
           className="profile-avatar"
         />
-        <h1 className="profile__name">{fullName}</h1>
-        {user.username && <p className="profile__handle">@{user.username}</p>}
+        <Typography.Title className="profile__name">{fullName}</Typography.Title>
+        {user.username && (
+          <Typography.Label className="profile__handle">@{user.username}</Typography.Label>
+        )}
       </header>
 
       <section className="section-card">
@@ -83,11 +86,11 @@ export function ProfilePage({
       {sheet === 'experimental' && (
         <div className="sheet-overlay" onClick={() => setSheet(null)}>
           <div className="sheet" onClick={(e) => e.stopPropagation()}>
-            <h3>Эксперименты</h3>
-            <p className="sheet__hint">Здесь будут экспериментальные функции</p>
-            <button className="sheet__close" onClick={() => setSheet(null)} type="button">
+            <Typography.Title style={{ margin: '0 0 12px', fontSize: '18px' }}>Эксперименты</Typography.Title>
+            <Typography.Label className="sheet__hint">Здесь будут экспериментальные функции</Typography.Label>
+            <Button className="sheet__close" onClick={() => setSheet(null)} size="large">
               Закрыть
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -100,49 +103,49 @@ function TermsScreen({ onClose }: { onClose: () => void }) {
     <div className="terms-screen">
       <div className="terms-screen__scroll">
         <div className="terms-screen__topbar">
-          <h1>Условия использования</h1>
+          <Typography.Title style={{ margin: 0, fontSize: '18px' }}>Условия использования</Typography.Title>
           <button className="terms-screen__close" onClick={onClose} type="button">
             ✕
           </button>
         </div>
         <article className="terms-policy">
           <header>
-            <p className="terms-policy__product">Идеи 100-летия — Градосфера</p>
-            <p className="terms-policy__updated">
+            <Typography.Label className="terms-policy__product">Идеи 100-летия — Градосфера</Typography.Label>
+            <Typography.Label className="terms-policy__updated">
               Последнее обновление: 21 декабря 2026 г.
-            </p>
+            </Typography.Label>
           </header>
 
           <section>
-            <h2>Общие положения</h2>
-            <p>
+            <Typography.Title style={{ margin: '24px 0 8px', fontSize: '18px' }}>Общие положения</Typography.Title>
+            <Typography.Text>
               Используя приложение «Идеи 100-летия — Градосфера», вы соглашаетесь с настоящими условиями.
               Если вы не согласны, пожалуйста, не используйте приложение.
-            </p>
+            </Typography.Text>
           </section>
 
           <section>
-            <h2>Контент</h2>
-            <p>
+            <Typography.Title style={{ margin: '24px 0 8px', fontSize: '18px' }}>Контент</Typography.Title>
+            <Typography.Text>
               Пользователи могут публиковать предложения и сообщения об ошибках.
               Администрация оставляет за собой право удалять контент, нарушающий правила.
-            </p>
+            </Typography.Text>
           </section>
 
           <section>
-            <h2>Конфиденциальность</h2>
-            <p>
+            <Typography.Title style={{ margin: '24px 0 8px', fontSize: '18px' }}>Конфиденциальность</Typography.Title>
+            <Typography.Text>
               Мы собираем только необходимые данные для работы приложения:
               идентификатор пользователя, имя и фото из Telegram или MAX.
               TON-адреса кошельков хранятся в зашифрованном виде.
-            </p>
+            </Typography.Text>
           </section>
 
           <section>
-            <h2>Контакты</h2>
-            <p>
+            <Typography.Title style={{ margin: '24px 0 8px', fontSize: '18px' }}>Контакты</Typography.Title>
+            <Typography.Text>
               По вопросам обращайтесь в поддержку через Telegram.
-            </p>
+            </Typography.Text>
           </section>
         </article>
       </div>

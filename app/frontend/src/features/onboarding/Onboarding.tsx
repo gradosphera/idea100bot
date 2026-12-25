@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Button, Typography } from '@maxhub/max-ui'
 import { haptic } from '../../platform/platformBridge'
 
 interface OnboardingProps {
@@ -47,8 +48,8 @@ export function Onboarding({ onDone }: OnboardingProps) {
     <div className="onboarding">
       <div className="onboarding__content">
         <div className="onboarding__icon">{slide.icon}</div>
-        <h1 className="onboarding__title">{slide.title}</h1>
-        <p className="onboarding__text">{slide.text}</p>
+        <Typography.Headline className="onboarding__title">{slide.title}</Typography.Headline>
+        <Typography.Body className="onboarding__text">{slide.text}</Typography.Body>
       </div>
 
       <div className="onboarding__footer">
@@ -61,13 +62,13 @@ export function Onboarding({ onDone }: OnboardingProps) {
           ))}
         </div>
 
-        <button
+        <Button
           className="onboarding__btn"
           onClick={handleNext}
-          type="button"
+          size="large"
         >
           {isLast ? 'Начать' : 'Далее'}
-        </button>
+        </Button>
       </div>
     </div>
   )

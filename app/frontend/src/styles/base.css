@@ -1,5 +1,5 @@
 @font-face {
-  font-family: 'Roboto';
+  font-family: 'Roboto MTONGA';
   font-style: normal;
   font-weight: 100 900;
   font-display: swap;
@@ -24,11 +24,10 @@ body {
 }
 
 body {
-  background: var(--bg);
-  color: var(--text);
+  /* MAX UI управляет цветами через провайдер; fallback для десктопа */
   font-family:
     -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui,
-    'Roboto', sans-serif;
+    sans-serif;
   font-size: 17px;
   line-height: 1.4;
   -webkit-font-smoothing: antialiased;
@@ -53,7 +52,7 @@ button {
 }
 
 .card {
-  background: var(--section-bg);
+  background: var(--tg-fallback-section-bg);
   border-radius: 14px;
   padding: 1.5rem;
   max-width: 480px;
@@ -62,20 +61,20 @@ button {
 }
 
 .muted {
-  color: var(--hint);
+  color: var(--tg-fallback-hint);
   margin: 0.25rem 0;
 }
 
 .error {
-  color: var(--destructive);
+  color: var(--tg-fallback-destructive);
 }
 
 .avatar--fallback {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--accent);
-  color: var(--accent-text);
+  background: var(--tg-fallback-accent);
+  color: var(--tg-fallback-accent-text);
   font-weight: 600;
   line-height: 1;
 }
@@ -90,4 +89,20 @@ button {
 
 .profile-avatar.avatar--fallback {
   font-size: 48px;
+}
+
+/* Telegram icon support */
+.telegram-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.125em;
+}
+
+.telegram-icon svg {
+  width: 1em;
+  height: 1em;
+  fill: currentColor;
 }

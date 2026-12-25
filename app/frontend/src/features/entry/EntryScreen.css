@@ -15,15 +15,12 @@
   font-size: 28px;
   font-weight: 700;
   margin: 0 0 8px;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  color: #0098ea;
 }
 
 .entry-screen__subtitle {
   font-size: 14px;
-  color: var(--hint);
+  color: var(--tg-fallback-hint);
   margin: 0 0 24px;
   letter-spacing: 1px;
   text-transform: uppercase;
@@ -31,15 +28,15 @@
 
 .entry-screen__hint {
   font-size: 14px;
-  color: var(--subtitle);
+  color: var(--tg-fallback-subtitle);
   margin: 0 0 24px;
 }
 
 .entry-screen__button {
   padding: 14px 32px;
   border-radius: 999px;
-  background: var(--accent);
-  color: var(--accent-text);
+  background: #0098ea;
+  color: #fff;
   font-size: 16px;
   font-weight: 600;
   transition: transform 0.12s, opacity 0.12s;

@@ -1,8 +1,8 @@
 .screen {
   height: var(--app-viewport-height);
   overflow-y: auto;
-  padding-top: calc(env(safe-area-inset-top, 0px) + 8px);
-  padding-bottom: calc(80px + max(env(safe-area-inset-bottom, 0px), 12px));
+  padding-top: calc(var(--app-safe-top) + 8px);
+  padding-bottom: calc(80px + max(var(--app-safe-bottom), 12px));
 }
 
 .screen__body {
@@ -26,8 +26,138 @@
   height: 100%;
 }
 
+/* ============================================
+   Hero section
+   ============================================ */
+
+.mtonga__hero {
+  background: radial-gradient(
+    circle at 86% 12%,
+    rgba(255, 255, 255, 0.25),
+    transparent 26%
+  ),
+  #0098ea;
+  box-shadow: 0 18px 44px rgba(26, 91, 178, 0.2);
+  border-radius: 28px;
+  padding: 24px 22px 22px;
+  color: white;
+}
+
+.mtonga__brand {
+  max-width: 400px;
+  margin: 0 auto;
+  font-family: 'Roboto MTONGA', Roboto, sans-serif;
+}
+
+.mtonga__kicker {
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.85;
+  margin: 0 0 6px;
+}
+
+.mtonga__title {
+  font-family: 'Roboto MTONGA', Roboto, sans-serif;
+  font-size: clamp(38px, 12vw, 58px);
+  font-weight: 850;
+  line-height: 0.98;
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+
+/* ============================================
+   Startup skeleton loaders
+   ============================================ */
+
+.startup {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+}
+
+.startup-search {
+  height: 44px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--tg-fallback-text) 5%, var(--tg-fallback-secondary-bg));
+  animation: skeleton-pulse 1.5s ease-in-out infinite;
+}
+
+.startup-tabs {
+  display: flex;
+  gap: 8px;
+}
+
+.startup-tabs i {
+  flex: 1;
+  height: 36px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--tg-fallback-text) 5%, var(--tg-fallback-secondary-bg));
+  animation: skeleton-pulse 1.5s ease-in-out infinite;
+}
+
+.startup-tabs i:nth-child(2) { animation-delay: 0.15s; }
+.startup-tabs i:nth-child(3) { animation-delay: 0.3s; }
+
+.feed-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.feed-skeleton i {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 12px;
+  background: var(--tg-fallback-section-bg);
+}
+
+.feed-skeleton i .mark-placeholder {
+  width: 48px;
+  height: 48px;
+  border-radius: 13px;
+  flex-shrink: 0;
+  background: color-mix(in srgb, var(--tg-fallback-text) 5%, var(--tg-fallback-secondary-bg));
+  animation: skeleton-pulse 1.5s ease-in-out infinite;
+}
+
+.feed-skeleton i .text-placeholder {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.feed-skeleton i .text-placeholder span {
+  height: 14px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--tg-fallback-text) 8%, var(--tg-fallback-secondary-bg));
+  animation: skeleton-pulse 1.5s ease-in-out infinite;
+}
+
+.feed-skeleton i .text-placeholder span:first-child {
+  width: 70%;
+  height: 16px;
+}
+
+.feed-skeleton i .text-placeholder span:last-child {
+  width: 45%;
+}
+
+.feed-skeleton i:nth-child(1) { animation-delay: 0s; }
+.feed-skeleton i:nth-child(2) { animation-delay: 0.12s; }
+.feed-skeleton i:nth-child(3) { animation-delay: 0.24s; }
+.feed-skeleton i:nth-child(4) { animation-delay: 0.36s; }
+
+/* ============================================
+   Skeleton pulse animation
+   ============================================ */
+
 .detail-skeleton {
-  background: var(--section-bg);
+  background: var(--tg-fallback-section-bg);
   border-radius: 20px;
   height: 300px;
   animation: skeleton-pulse 1.35s ease-in-out infinite alternate;
@@ -36,4 +166,90 @@
 @keyframes skeleton-pulse {
   from { opacity: 0.7; }
   to { opacity: 1; }
+}
+
+/* ============================================
+   BottomNav — glassmorphism pill
+   ============================================ */
+
+.bottom-nav {
+  position: fixed;
+  bottom: max(var(--app-safe-bottom), 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(30px) saturate(200%) brightness(1.05);
+  -webkit-backdrop-filter: blur(30px) saturate(200%) brightness(1.05);
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.12),
+    0 0 0 0.5px rgba(255, 255, 255, 0.3) inset;
+  z-index: 50;
+}
+
+html[data-theme='dark'] .bottom-nav {
+  background: rgba(36, 36, 40, 0.78);
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.36),
+    0 0 0 0.5px rgba(255, 255, 255, 0.08) inset;
+}
+
+.bottom-nav__tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 92px;
+  padding: 8px 4px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--tg-fallback-hint);
+  transition: all 0.2s ease;
+  cursor: pointer;
+}
+
+.bottom-nav__tab--active {
+  background: rgba(255, 255, 255, 0.45);
+  color: var(--tg-fallback-text);
+  font-weight: 600;
+}
+
+html[data-theme='dark'] .bottom-nav__tab--active {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.bottom-nav__tab-icon {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.bottom-nav__tab-label {
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* Profile avatar tab */
+.bottom-nav__tab--profile {
+  width: 60px;
+  height: 60px;
+  padding: 0;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.bottom-nav__tab--profile .bottom-nav__tab-icon {
+  width: 100%;
+  height: 100%;
+  font-size: 28px;
+}
+
+.bottom-nav__tab--profile.bottom-nav__tab--active {
+  box-shadow: 0 0 0 2px var(--tg-fallback-link);
 }

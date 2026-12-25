@@ -16,12 +16,12 @@
 
 .profile__handle {
   margin: 0;
-  color: var(--hint);
+  color: var(--tg-fallback-hint);
   font-size: 14px;
 }
 
 .section-card {
-  background: var(--section-bg);
+  background: var(--tg-fallback-section-bg);
   border-radius: 12px;
   margin-bottom: 16px;
   overflow: hidden;
@@ -38,7 +38,7 @@
 }
 
 .nav-row--link {
-  color: var(--text);
+  color: var(--tg-fallback-text);
 }
 
 .nav-row__icon {
@@ -59,17 +59,17 @@
 }
 
 .nav-row__value {
-  color: var(--hint);
+  color: var(--tg-fallback-hint);
   font-size: 14px;
 }
 
 .nav-row__chevron {
-  color: var(--hint);
+  color: var(--tg-fallback-hint);
   font-size: 18px;
 }
 
 .profile__links .nav-row {
-  border-top: 1px solid var(--separator);
+  border-top: 1px solid var(--tg-fallback-separator);
 }
 
 .sheet-overlay {
@@ -83,7 +83,7 @@
 }
 
 .sheet {
-  background: var(--section-bg);
+  background: var(--tg-fallback-section-bg);
   border-radius: 16px 16px 0 0;
   padding: 20px;
   width: 100%;
@@ -96,7 +96,7 @@
 }
 
 .sheet__hint {
-  color: var(--hint);
+  color: var(--tg-fallback-hint);
   margin-bottom: 16px;
 }
 
@@ -104,8 +104,8 @@
   width: 100%;
   padding: 12px;
   border-radius: 8px;
-  background: var(--accent);
-  color: var(--accent-text);
+  background: #0098ea;
+  color: #fff;
   font-size: 16px;
   font-weight: 600;
 }
@@ -113,7 +113,7 @@
 .terms-screen {
   position: fixed;
   inset: 0;
-  background: var(--bg);
+  background: var(--tg-fallback-bg);
   z-index: 200;
   overflow-y: auto;
 }
@@ -142,13 +142,13 @@
 
 .terms-policy__product {
   font-size: 14px;
-  color: var(--hint);
+  color: var(--tg-fallback-hint);
   margin-bottom: 4px;
 }
 
 .terms-policy__updated {
   font-size: 12px;
-  color: var(--hint);
+  color: var(--tg-fallback-hint);
   margin-top: 0;
 }
 
@@ -159,6 +159,6 @@
 }
 
 .terms-policy p {
-  color: var(--text);
+  color: var(--tg-fallback-text);
   margin: 0 0 12px;
 }

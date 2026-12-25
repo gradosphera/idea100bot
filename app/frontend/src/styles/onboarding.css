@@ -31,7 +31,7 @@
 
 .onboarding__text {
   margin: 0;
-  color: var(--subtitle);
+  color: var(--tg-fallback-subtitle);
   font-size: 1rem;
   line-height: 1.45;
   max-width: 320px;
@@ -54,12 +54,12 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--separator);
+  background: var(--tg-fallback-separator);
   transition: all 0.3s;
 }
 
 .onboarding__dot--active {
-  background: var(--accent);
+  background: #0098ea;
   width: 24px;
   border-radius: 4px;
 }
@@ -75,8 +75,8 @@
   border-radius: 999px;
   font-size: 17px;
   font-weight: 600;
-  color: var(--accent-text);
-  background: var(--accent);
+  color: #fff;
+  background: #0098ea;
   transition: transform 0.12s, opacity 0.12s;
 }
 
