@@ -27,13 +27,18 @@ export function InitiativeDetail({
 
   const loadInitiative = useCallback(async () => {
     try {
+      console.log('[InitiativeDetail] Loading initiative:', initiativeId)
       setLoading(true)
       setError(null)
       const result = await getInitiative(initiativeId)
+      console.log('[InitiativeDetail] Loaded:', result)
       setInitiative(result.initiative)
       setComments(result.comments)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Ошибка загрузки')
+      console.error('[InitiativeDetail] Error loading initiative:', err)
+      const errorMsg = err instanceof Error ? err.message : 'Ошибка загрузки'
+      setError(errorMsg)
+      console.error('[InitiativeDetail] Full error:', JSON.stringify(err))
     } finally {
       setLoading(false)
     }
@@ -45,12 +50,20 @@ export function InitiativeDetail({
 
   useEffect(() => {
     document.documentElement.classList.add('modal-open')
-    backButton.show()
-    backButton.onClick(onClose)
+    try {
+      backButton.show()
+      backButton.onClick(onClose)
+    } catch (e) {
+      console.error('[InitiativeDetail] BackButton error:', e)
+    }
     return () => {
       document.documentElement.classList.remove('modal-open')
-      backButton.offClick(onClose)
-      backButton.hide()
+      try {
+        backButton.offClick(onClose)
+        backButton.hide()
+      } catch (e) {
+        console.error('[InitiativeDetail] BackButton cleanup error:', e)
+      }
     }
   }, [onClose])
 
