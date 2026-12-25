@@ -89,6 +89,9 @@ export interface MaxWebApp extends WebAppExtension {
     }
     start_param?: string
   }
+  platform?: string
+  version?: string
+  deviceName?: string
   openLink?(url: string, newWindow?: boolean): Promise<boolean>
   openMaxLink?(url: string): Promise<boolean>
   shareMaxContent?(params: { text: string; link: string }): Promise<void>
