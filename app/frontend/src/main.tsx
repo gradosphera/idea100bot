@@ -12,15 +12,28 @@ import { getPlatformAsync, getInitDataRaw, ready, expand } from './platform/plat
 // Инициализируем MAX UI провайдер
 const root = createRoot(document.getElementById('root')!)
 
-// MAX SDK инжектируется асинхронно, поэтому ждём initData
+// MAX SDK инжектируется асинхронно, поэтому ждём SDK
 async function init() {
   // Ждём загрузки SDK (до 1 секунды)
+  // MAX SDK даёт initData, initDataUnsafe.user, или platform/version/deviceName
   await new Promise<void>((resolve) => {
     let attempts = 0
     const maxAttempts = 20
     const check = () => {
-      const initData = getInitDataRaw()
-      if (initData.length > 0 || attempts >= maxAttempts) {
+      const webApp = (window as any).WebApp
+      const tgWebApp = (window as any).Telegram?.WebApp
+      const hasWebApp = webApp && (
+        webApp.initData?.length > 0 ||
+        webApp.initDataUnsafe?.user ||
+        webApp.platform ||
+        webApp.version ||
+        webApp.deviceName
+      )
+      const hasTgWebApp = tgWebApp && (
+        tgWebApp.initData?.length > 0 ||
+        tgWebApp.initDataUnsafe?.user
+      )
+      if (hasWebApp || hasTgWebApp || attempts >= maxAttempts) {
         resolve()
       } else {
         attempts++
