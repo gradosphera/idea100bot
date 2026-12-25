@@ -12,52 +12,12 @@ import { getPlatformAsync, getInitDataRaw, ready, expand } from './platform/plat
 // Инициализируем MAX UI провайдер
 const root = createRoot(document.getElementById('root')!)
 
-// MAX SDK инжектируется асинхронно, поэтому ждём SDK
+// MAX SDK загружается синхронно из CDN (max-web-app.js)
 async function init() {
-  console.log('[init] starting, window.WebApp:', typeof (window as any).WebApp, 'window.Telegram?.WebApp:', typeof (window as any).Telegram?.WebApp)
-  
-  // Ждём загрузки SDK (до 1 секунды)
-  await new Promise<void>((resolve) => {
-    let attempts = 0
-    const maxAttempts = 20
-    const check = () => {
-      const webApp = (window as any).WebApp
-      const tgWebApp = (window as any).Telegram?.WebApp
-      console.log('[init] polling', attempts, 'WebApp:', webApp ? 'exists' : 'null', 'TG:', tgWebApp ? 'exists' : 'null')
-      if (webApp) {
-        console.log('[init] WebApp keys:', Object.keys(webApp).slice(0, 10).join(', '))
-        console.log('[init] WebApp.platform:', (webApp as any).platform)
-        console.log('[init] WebApp.version:', (webApp as any).version)
-        console.log('[init] WebApp.deviceName:', (webApp as any).deviceName)
-        console.log('[init] WebApp.initData:', (webApp as any).initData?.substring(0, 50))
-        console.log('[init] WebApp.initDataUnsafe:', (webApp as any).initDataUnsafe)
-      }
-      const hasWebApp = webApp && (
-        (webApp as any).initData?.length > 0 ||
-        (webApp as any).initDataUnsafe?.user ||
-        (webApp as any).platform ||
-        (webApp as any).version ||
-        (webApp as any).deviceName
-      )
-      const hasTgWebApp = tgWebApp && (
-        (tgWebApp as any).initData?.length > 0 ||
-        (tgWebApp as any).initDataUnsafe?.user
-      )
-      if (hasWebApp || hasTgWebApp || attempts >= maxAttempts) {
-        console.log('[init] SDK loaded after', attempts, 'attempts')
-        resolve()
-      } else {
-        attempts++
-        setTimeout(check, 50)
-      }
-    }
-    setTimeout(check, 50)
-  })
-
   const platform = await getPlatformAsync()
   const initData = getInitDataRaw()
 
-  console.log('[init] platform:', platform, 'initData.length:', initData?.length)
+  // Platform and initData loaded successfully
 
   // Инициализация WebApp
   ready()

@@ -74,12 +74,26 @@
 
 // ---------- MAX WebApp stub ----------
 ;(function initMaxFallback() {
-  if (window.WebApp) return
+  // Если MAX SDK уже загружен с реальными данными — не создаём stub
+  if (window.WebApp && (
+    (window as any).WebApp.initData ||
+    (window as any).WebApp.platform ||
+    (window as any).WebApp.deviceName ||
+    (window as any).WebApp.version
+  )) {
+    return
+  }
 
-  window.WebApp = window.WebApp || {}
+  // Если MAX SDK уже загружен (даже без данных) — дополняем методы
+  const existingWebApp = window.WebApp || {}
+  const isNewWebApp = !window.WebApp
 
-  if (!window.WebApp.BackButton) {
-    window.WebApp.BackButton = {
+  if (isNewWebApp) {
+    window.WebApp = {}
+  }
+
+  if (!(window as any).WebApp?.BackButton) {
+    (window as any).WebApp.BackButton = {
       _handlers: [],
       show: function () { },
       hide: function () { },
@@ -89,21 +103,21 @@
     }
   }
 
-  if (!window.WebApp.HapticFeedback) {
-    window.WebApp.HapticFeedback = {
+  if (!(window as any).WebApp?.HapticFeedback) {
+    (window as any).WebApp.HapticFeedback = {
       impactOccurred: function () { },
       notificationOccurred: function () { },
       selectionChanged: function () { },
     }
   }
 
-  if (!window.WebApp.onEvent) {
+  if (!(window as any).WebApp?.onEvent) {
     var events = {}
-    window.WebApp.onEvent = function (name, handler) {
+    ;(window as any).WebApp.onEvent = function (name: string, handler: () => void) {
       events[name] = events[name] || []
       events[name].push(handler)
     }
-    window.WebApp.offEvent = function (name, handler) {
+    ;(window as any).WebApp.offEvent = function (name: string, handler: () => void) {
       if (events[name]) events[name] = events[name].filter(function (h) { return h !== handler })
     }
   }
@@ -115,8 +129,8 @@
     'switchInlineQuery', 'sendData', 'close', 'showPopup',
   ]
   methods.forEach(function (name) {
-    if (typeof window.WebApp[name] === 'undefined') {
-      window.WebApp[name] = function () { }
+    if (typeof (window as any).WebApp[name] === 'undefined') {
+      ;(window as any).WebApp[name] = function () { }
     }
   })
 })()

@@ -118,54 +118,48 @@ declare global {
 export function detectPlatform(): Platform {
   if (typeof window === 'undefined') return 'web'
 
-  // MAX SDK инжектируется синхронно MAX-клиентом с platform/version/deviceName
-  // Это самый надёжный признак что мы в MAX
-  if (window.WebApp && (
-    (window as any).WebApp.platform ||
-    (window as any).WebApp.deviceName ||
-    (window as any).WebApp.version
+  const webApp = (window as any).WebApp
+  const tgWebApp = window.Telegram?.WebApp
+
+  // MAX SDK загружен из CDN и имеет реальные данные (initData, platform, version, deviceName)
+  if (webApp && (
+    webApp.initData ||
+    webApp.platform ||
+    webApp.deviceName ||
+    webApp.version
   )) {
-    console.log('[platform] detected MAX via platform/version/deviceName')
     return 'max'
   }
 
   // Реальные данные от MAX SDK (initData — URL-encoded строка)
-  if ((window as any).WebApp?.initData && (window as any).WebApp.initData.length > 0) {
-    console.log('[platform] detected MAX via initData')
+  if (webApp?.initData && webApp.initData.length > 0) {
     return 'max'
   }
 
   // Реальные данные от Telegram SDK
-  if (window.Telegram?.WebApp?.initData && window.Telegram.WebApp.initData.length > 0) {
-    console.log('[platform] detected Telegram via initData')
+  if (tgWebApp?.initData && tgWebApp.initData.length > 0) {
     return 'telegram'
   }
 
   // initDataUnsafe с реальным пользователем (MAX или Telegram)
-  const maxUser = (window as any).WebApp?.initDataUnsafe?.user
-  const tgUser = window.Telegram?.WebApp?.initDataUnsafe?.user
+  const maxUser = webApp?.initDataUnsafe?.user
+  const tgUser = tgWebApp?.initDataUnsafe?.user
   if (maxUser && (maxUser as { id?: number }).id) {
-    console.log('[platform] detected MAX via initDataUnsafe.user')
     return 'max'
   }
   if (tgUser && (tgUser as { id?: number }).id) {
-    console.log('[platform] detected Telegram via initDataUnsafe.user')
     return 'telegram'
   }
 
   // Telegram SDK загружен (stub или реальный)
-  if (window.Telegram?.WebApp) {
-    console.log('[platform] detected Telegram via Telegram.WebApp stub')
+  if (tgWebApp) {
     return 'telegram'
   }
 
   // MAX SDK загружен (stub)
-  if ((window as any).WebApp) {
-    console.log('[platform] detected MAX via WebApp stub')
+  if (webApp) {
     return 'max'
   }
-
-  console.log('[platform] detected web (no SDK)')
   return 'web'
 }
 
