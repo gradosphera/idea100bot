@@ -81,15 +81,16 @@ export function Main({
             onClick={() => setTab('board')}
             type="button"
           >
-            <span className="bottomnav__label">Идеи</span>
+            <span className="bottomnav__label">MTONGA</span>
           </button>
           <button
-            className={`bottomnav__tab ${tab === 'profile' ? 'bottomnav__tab--active' : ''}`}
+            className={`bottomnav__tab bottomnav__tab--profile ${tab === 'profile' ? 'bottomnav__tab--active' : ''}`}
             onClick={() => {
               haptic.selection()
               setTab('profile')
             }}
             type="button"
+            aria-label="Профиль"
           >
             <span className="bottomnav__avatar">
               <Avatar

@@ -6,7 +6,7 @@
 }
 
 .screen__body {
-  padding: 12px var(--app-page-inset) 24px;
+  padding: 0 var(--app-page-inset) 24px;
   max-width: var(--app-content-width);
   margin: 0 auto;
   height: 100%;
@@ -41,6 +41,7 @@
   border-radius: 28px;
   padding: 24px 22px 22px;
   color: white;
+  margin: 0 var(--app-page-inset) 16px;
 }
 
 .mtonga__brand {
@@ -81,7 +82,7 @@
 .startup-search {
   height: 44px;
   border-radius: 12px;
-  background: color-mix(in srgb, var(--tg-fallback-text) 5%, var(--tg-fallback-secondary-bg));
+  background: color-mix(in srgb, var(--text) 5%, var(--secondary-bg));
   animation: skeleton-pulse 1.5s ease-in-out infinite;
 }
 
@@ -94,7 +95,7 @@
   flex: 1;
   height: 36px;
   border-radius: 8px;
-  background: color-mix(in srgb, var(--tg-fallback-text) 5%, var(--tg-fallback-secondary-bg));
+  background: color-mix(in srgb, var(--text) 5%, var(--secondary-bg));
   animation: skeleton-pulse 1.5s ease-in-out infinite;
 }
 
@@ -105,59 +106,82 @@
   display: flex;
   flex-direction: column;
   gap: 1px;
+  background: var(--section-bg);
+  border-radius: 20px;
+  overflow: hidden;
 }
 
-.feed-skeleton i {
-  display: flex;
+.feed-skeleton > i {
+  display: grid;
+  grid-template-columns: 48px 1fr;
   align-items: center;
   gap: 12px;
   padding: 16px 12px;
-  background: var(--tg-fallback-section-bg);
+  background: var(--section-bg);
+  min-height: 80px;
 }
 
-.feed-skeleton i .mark-placeholder {
+.feed-skeleton > i::before {
+  content: '';
   width: 48px;
   height: 48px;
   border-radius: 13px;
   flex-shrink: 0;
-  background: color-mix(in srgb, var(--tg-fallback-text) 5%, var(--tg-fallback-secondary-bg));
+  background: color-mix(in srgb, var(--text) 5%, var(--secondary-bg));
   animation: skeleton-pulse 1.5s ease-in-out infinite;
 }
 
-.feed-skeleton i .text-placeholder {
+.feed-skeleton > i::after {
+  content: '';
   flex: 1;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.feed-skeleton i .text-placeholder span {
-  height: 14px;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--tg-fallback-text) 8%, var(--tg-fallback-secondary-bg));
+.feed-skeleton > i .mark-placeholder {
+  width: 48px;
+  height: 48px;
+  border-radius: 13px;
+  flex-shrink: 0;
+  background: color-mix(in srgb, var(--text) 5%, var(--secondary-bg));
   animation: skeleton-pulse 1.5s ease-in-out infinite;
 }
 
-.feed-skeleton i .text-placeholder span:first-child {
+.feed-skeleton > i .text-placeholder {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.feed-skeleton > i .text-placeholder span {
+  height: 14px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--text) 8%, var(--secondary-bg));
+  animation: skeleton-pulse 1.5s ease-in-out infinite;
+}
+
+.feed-skeleton > i .text-placeholder span:first-child {
   width: 70%;
   height: 16px;
 }
 
-.feed-skeleton i .text-placeholder span:last-child {
+.feed-skeleton > i .text-placeholder span:last-child {
   width: 45%;
 }
 
-.feed-skeleton i:nth-child(1) { animation-delay: 0s; }
-.feed-skeleton i:nth-child(2) { animation-delay: 0.12s; }
-.feed-skeleton i:nth-child(3) { animation-delay: 0.24s; }
-.feed-skeleton i:nth-child(4) { animation-delay: 0.36s; }
+.feed-skeleton > i:nth-child(1) { animation-delay: 0s; }
+.feed-skeleton > i:nth-child(2) { animation-delay: 0.12s; }
+.feed-skeleton > i:nth-child(3) { animation-delay: 0.24s; }
+.feed-skeleton > i:nth-child(4) { animation-delay: 0.36s; }
 
 /* ============================================
    Skeleton pulse animation
    ============================================ */
 
 .detail-skeleton {
-  background: var(--tg-fallback-section-bg);
+  background: var(--section-bg);
   border-radius: 20px;
   height: 300px;
   animation: skeleton-pulse 1.35s ease-in-out infinite alternate;
@@ -172,11 +196,15 @@
    BottomNav — glassmorphism pill
    ============================================ */
 
-.bottom-nav {
+.bottomnav {
   position: fixed;
   bottom: max(var(--app-safe-bottom), 12px);
   left: 50%;
   transform: translateX(-50%);
+  z-index: 50;
+}
+
+.bottomnav__pill {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -188,17 +216,16 @@
   box-shadow:
     0 8px 32px rgba(0, 0, 0, 0.12),
     0 0 0 0.5px rgba(255, 255, 255, 0.3) inset;
-  z-index: 50;
 }
 
-html[data-theme='dark'] .bottom-nav {
+html[data-theme='dark'] .bottomnav__pill {
   background: rgba(36, 36, 40, 0.78);
   box-shadow:
     0 8px 32px rgba(0, 0, 0, 0.36),
     0 0 0 0.5px rgba(255, 255, 255, 0.08) inset;
 }
 
-.bottom-nav__tab {
+.bottomnav__tab {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -209,47 +236,84 @@ html[data-theme='dark'] .bottom-nav {
   border-radius: 999px;
   font-size: 11px;
   font-weight: 500;
-  color: var(--tg-fallback-hint);
+  color: var(--hint);
   transition: all 0.2s ease;
   cursor: pointer;
+  border: none;
+  background: transparent;
 }
 
-.bottom-nav__tab--active {
+.bottomnav__tab--active {
   background: rgba(255, 255, 255, 0.45);
-  color: var(--tg-fallback-text);
+  color: var(--text);
   font-weight: 600;
 }
 
-html[data-theme='dark'] .bottom-nav__tab--active {
+html[data-theme='dark'] .bottomnav__tab--active {
   background: rgba(255, 255, 255, 0.12);
 }
 
-.bottom-nav__tab-icon {
-  font-size: 20px;
-  line-height: 1;
-}
-
-.bottom-nav__tab-label {
+.bottomnav__label {
   font-size: 11px;
   line-height: 1;
   white-space: nowrap;
 }
 
 /* Profile avatar tab */
-.bottom-nav__tab--profile {
-  width: 60px;
-  height: 60px;
-  padding: 0;
+.bottomnav__avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
   border-radius: 999px;
   overflow: hidden;
 }
 
-.bottom-nav__tab--profile .bottom-nav__tab-icon {
-  width: 100%;
-  height: 100%;
-  font-size: 28px;
+.bottomnav__tab--profile {
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  min-width: unset;
 }
 
-.bottom-nav__tab--profile.bottom-nav__tab--active {
-  box-shadow: 0 0 0 2px var(--tg-fallback-link);
+.bottomnav__tab--profile .bottomnav__avatar {
+  width: 100%;
+  height: 100%;
+}
+
+.bottomnav__tab--profile.bottomnav__tab--active {
+  box-shadow: 0 0 0 2px var(--link);
+}
+
+/* Legacy bottom-nav class (backward compat) */
+.bottom-nav {
+  composes: bottomnav;
+}
+
+.bottom-nav__tab {
+  composes: bottomnav__tab;
+}
+
+.bottom-nav__tab--active {
+  composes: bottomnav__tab--active;
+}
+
+/* Responsive: smaller screens */
+@media (max-width: 389px) {
+  .bottomnav__tab {
+    min-width: 72px;
+    padding: 6px 2px;
+  }
+
+  .bottomnav__label {
+    font-size: 10px;
+  }
+
+  .bottomnav__tab--profile {
+    width: 48px;
+    height: 48px;
+  }
 }

@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AuthResponse } from '../../supabase/types'
 import { listInitiatives, type Initiative } from '../../supabase/initiatives'
 import type { InitiativeTrack } from '../../config/tracks'
-import { InitiativeCard } from './InitiativeCard'
+import { SuggestionCard } from './SuggestionCard'
 import { InitiativeDetail } from './InitiativeDetail'
+import { TelegramIcon } from '../../components/TelegramIcon'
 import './board.css'
 
 export function BoardWithDetail({
@@ -96,15 +97,16 @@ export function BoardWithDetail({
   return (
     <>
       <div className="board" ref={boardRef}>
-        <header className="board__hero">
-          <div className="board__brand">
-            <h1 className="board__title">Идеи 100-летия</h1>
-            <span className="board__kicker">Градосфера</span>
+        <header className="mtonga__hero">
+          <div className="mtonga__brand">
+            <span className="mtonga__kicker">MAKE TON GREAT AGAIN</span>
+            <h1 className="mtonga__title">MTONGA</h1>
           </div>
         </header>
 
         <div className="board-feed-header">
-          <form className="board-search" onSubmit={handleSearch}>
+          <form className="mtonga-search" onSubmit={handleSearch}>
+            <TelegramIcon name="search" />
             <input
               value={query}
               maxLength={120}
@@ -118,54 +120,80 @@ export function BoardWithDetail({
             />
             {query && (
               <button type="button" onClick={handleResetSearch}>
-                ×
+                <TelegramIcon name="close" />
               </button>
             )}
           </form>
           <button
             type="button"
-            className="board-create-button"
+            className="mtonga-create-button"
             aria-label="Добавить идею"
             onClick={onCreate}
           >
-            +
+            <TelegramIcon name="create" />
           </button>
 
-          <div className="board-tabs">
+          <div className="mtonga-tabs-wrapper">
             <button
-              className={`board-tab ${track === 'all' ? 'board-tab--active' : ''}`}
-              onClick={() => setTrack('all')}
+              className="mtonga-tab-arrow mtonga-tab-arrow--left"
+              aria-label="Назад"
+              onClick={() => {
+                const el = document.querySelector('.mtonga-tabs-scroll')
+                if (el) el.scrollBy({ left: -200, behavior: 'smooth' })
+              }}
               type="button"
             >
-              Все
+              ‹
             </button>
+            <div className="mtonga-tabs-scroll">
+              <div className="mtonga-tabs">
+                <button
+                  className={`mtonga-tab ${track === 'all' ? 'mtonga-tab--active' : ''}`}
+                  onClick={() => setTrack('all')}
+                  type="button"
+                >
+                  Все
+                </button>
+                <button
+                  className={`mtonga-tab ${track === 'routes' ? 'mtonga-tab--active' : ''}`}
+                  onClick={() => setTrack('routes')}
+                  type="button"
+                >
+                  🗺️ Маршруты
+                </button>
+                <button
+                  className={`mtonga-tab ${track === 'blagoustroystvo' ? 'mtonga-tab--active' : ''}`}
+                  onClick={() => setTrack('blagoustroystvo')}
+                  type="button"
+                >
+                  🌳 Благоустройство
+                </button>
+                <button
+                  className={`mtonga-tab ${track === 'events' ? 'mtonga-tab--active' : ''}`}
+                  onClick={() => setTrack('events')}
+                  type="button"
+                >
+                  🎉 События
+                </button>
+                <button
+                  className={`mtonga-tab ${track === 'infopolicy' ? 'mtonga-tab--active' : ''}`}
+                  onClick={() => setTrack('infopolicy')}
+                  type="button"
+                >
+                  📢 Инфополитика
+                </button>
+              </div>
+            </div>
             <button
-              className={`board-tab ${track === 'routes' ? 'board-tab--active' : ''}`}
-              onClick={() => setTrack('routes')}
+              className="mtonga-tab-arrow mtonga-tab-arrow--right"
+              aria-label="Вперёд"
+              onClick={() => {
+                const el = document.querySelector('.mtonga-tabs-scroll')
+                if (el) el.scrollBy({ left: 200, behavior: 'smooth' })
+              }}
               type="button"
             >
-              🗺️ Маршруты
-            </button>
-            <button
-              className={`board-tab ${track === 'blagoustroystvo' ? 'board-tab--active' : ''}`}
-              onClick={() => setTrack('blagoustroystvo')}
-              type="button"
-            >
-              🌳 Благоустройство
-            </button>
-            <button
-              className={`board-tab ${track === 'events' ? 'board-tab--active' : ''}`}
-              onClick={() => setTrack('events')}
-              type="button"
-            >
-              🎉 События
-            </button>
-            <button
-              className={`board-tab ${track === 'infopolicy' ? 'board-tab--active' : ''}`}
-              onClick={() => setTrack('infopolicy')}
-              type="button"
-            >
-              📢 Инфополитика
+              ›
             </button>
           </div>
         </div>
@@ -176,8 +204,8 @@ export function BoardWithDetail({
           ) : (
             <h2>Всего идей: {total}</h2>
           )}
-          <label className="board-sort-dropdown">
-            <span aria-hidden="true">↑↓</span>
+          <label className="mtonga-sort-dropdown">
+            <TelegramIcon name="chevron" />
             <select
               value={sort}
               aria-label="Сортировка"
@@ -198,7 +226,10 @@ export function BoardWithDetail({
           </div>
         ) : loading && !searchActive ? (
           <div className="feed-skeleton" role="status" aria-label="Загрузка">
-            <i /><i /><i /><i />
+            <i />
+            <i />
+            <i />
+            <i />
           </div>
         ) : initiatives.length === 0 ? (
           <div className="board-state board-state--empty">
@@ -211,9 +242,9 @@ export function BoardWithDetail({
           </div>
         ) : (
           <>
-            <div className="post-list">
+            <div className="suggestion-list">
               {initiatives.map((initiative) => (
-                <InitiativeCard
+                <SuggestionCard
                   key={initiative.id}
                   initiative={initiative}
                   onOpen={handleOpenCard}
