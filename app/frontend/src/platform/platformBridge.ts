@@ -118,6 +118,16 @@ declare global {
 export function detectPlatform(): Platform {
   if (typeof window === 'undefined') return 'web'
 
+  // MAX SDK инжектируется синхронно MAX-клиентом с platform/version/deviceName
+  // Это самый надёжный признак что мы в MAX
+  if (window.WebApp && (
+    window.WebApp.platform ||
+    window.WebApp.deviceName ||
+    window.WebApp.version
+  )) {
+    return 'max'
+  }
+
   // Реальные данные от MAX SDK (initData — URL-encoded строка)
   if (window.WebApp?.initData && window.WebApp.initData.length > 0) {
     return 'max'
@@ -136,16 +146,6 @@ export function detectPlatform(): Platform {
   }
   if (tgUser && (tgUser as { id?: number }).id) {
     return 'telegram'
-  }
-
-  // MAX SDK загружен (real SDK или stub)
-  // MAX SDK имеет специфичные свойства: platform, deviceName, version
-  if (window.WebApp && (
-    window.WebApp.platform ||
-    window.WebApp.deviceName ||
-    window.WebApp.version
-  )) {
-    return 'max'
   }
 
   // Telegram SDK загружен (stub или реальный)
@@ -376,11 +376,68 @@ export function getThemeColor(): 'light' | 'dark' {
 // ---------- Инициализация ----------
 
 let _cachedPlatform: Platform | null = null
+let _platformResolve: ((platform: Platform) => void) | null = null
+let _platformPromise: Promise<Platform> | null = null
 
 function getPlatform(): Platform {
   if (_cachedPlatform) return _cachedPlatform
-  _cachedPlatform = detectPlatform()
-  return _cachedPlatform
+
+  // Пробуем синхронно
+  const syncPlatform = detectPlatform()
+  if (syncPlatform !== 'web') {
+    _cachedPlatform = syncPlatform
+    return syncPlatform
+  }
+
+  // Если web, но window.WebApp существует — ждём загрузки MAX SDK
+  if (window.WebApp) {
+    if (!_platformPromise) {
+      _platformPromise = new Promise<Platform>((resolve) => {
+        let attempts = 0
+        const maxAttempts = 20 // 1 секунда максимум
+        const check = () => {
+          const p = detectPlatform()
+          if (p !== 'web' || attempts >= maxAttempts) {
+            _cachedPlatform = p
+            _platformResolve = null
+            resolve(p)
+          } else {
+            attempts++
+            setTimeout(check, 50)
+          }
+        }
+        _platformResolve = (p: Platform) => {
+          _cachedPlatform = p
+          resolve(p)
+        }
+        setTimeout(check, 50)
+      })
+    }
+    // Синхронно возвращаем 'web', но асинхронно платформа определится
+    return 'web'
+  }
+
+  _cachedPlatform = 'web'
+  return 'web'
+}
+
+/**
+ * Асинхронно определяет платформу с ожиданием загрузки SDK.
+ */
+export async function getPlatformAsync(): Promise<Platform> {
+  if (_cachedPlatform) return _cachedPlatform
+
+  const syncPlatform = detectPlatform()
+  if (syncPlatform !== 'web') {
+    _cachedPlatform = syncPlatform
+    return syncPlatform
+  }
+
+  if (_platformPromise) {
+    return _platformPromise
+  }
+
+  return getPlatform() // fallback
 }
 
 export function ready(): void {
