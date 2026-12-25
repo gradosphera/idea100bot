@@ -115,23 +115,42 @@ declare global {
 export function detectPlatform(): Platform {
   if (typeof window === 'undefined') return 'web'
 
+  // Реальные данные от MAX SDK (initData — URL-encoded строка)
+  if (window.WebApp?.initData && window.WebApp.initData.length > 0) {
+    return 'max'
+  }
+
   // Реальные данные от Telegram SDK
   if (window.Telegram?.WebApp?.initData && window.Telegram.WebApp.initData.length > 0) {
     return 'telegram'
   }
 
-  // Реальные данные от MAX SDK
-  if (window.WebApp?.initData && window.WebApp.initData.length > 0) {
+  // initDataUnsafe с реальным пользователем (MAX или Telegram)
+  const maxUser = window.WebApp?.initDataUnsafe?.user
+  const tgUser = window.Telegram?.WebApp?.initDataUnsafe?.user
+  if (maxUser && (maxUser as { id?: number }).id) {
+    return 'max'
+  }
+  if (tgUser && (tgUser as { id?: number }).id) {
+    return 'telegram'
+  }
+
+  // MAX SDK загружен (real SDK или stub)
+  // MAX SDK имеет специфичные свойства: platform, deviceName, version
+  if (window.WebApp && (
+    window.WebApp.platform ||
+    window.WebApp.deviceName ||
+    window.WebApp.version
+  )) {
     return 'max'
   }
 
-  // Telegram SDK загружен (stub или реальный) — но initData пустой
-  // Это значит мы в Telegram Mini App, просто initData ещё не подставлен
+  // Telegram SDK загружен (stub или реальный)
   if (window.Telegram?.WebApp) {
     return 'telegram'
   }
 
-  // MAX SDK загружен
+  // MAX SDK загружен (stub)
   if (window.WebApp) {
     return 'max'
   }
@@ -150,12 +169,14 @@ export function detectPlatform(): Platform {
  * Читаем initData из search params как fallback.
  */
 export function getInitDataRaw(): string {
-  // Сначала пробуем через Telegram SDK объект
-  if (window.Telegram?.WebApp?.initData && window.Telegram.WebApp.initData.length > 0) {
-    return window.Telegram.WebApp.initData
-  }
+  // MAX SDK — initData (URL-encoded строка с данными сессии)
   if (window.WebApp?.initData && window.WebApp.initData.length > 0) {
     return window.WebApp.initData
+  }
+
+  // Telegram SDK — initData
+  if (window.Telegram?.WebApp?.initData && window.Telegram.WebApp.initData.length > 0) {
+    return window.Telegram.WebApp.initData
   }
 
   // React Router переписывает location.hash (#!/), поэтому initData
