@@ -376,7 +376,6 @@ export function getThemeColor(): 'light' | 'dark' {
 // ---------- Инициализация ----------
 
 let _cachedPlatform: Platform | null = null
-let _platformResolve: ((platform: Platform) => void) | null = null
 let _platformPromise: Promise<Platform> | null = null
 
 function getPlatform(): Platform {
@@ -399,16 +398,11 @@ function getPlatform(): Platform {
           const p = detectPlatform()
           if (p !== 'web' || attempts >= maxAttempts) {
             _cachedPlatform = p
-            _platformResolve = null
             resolve(p)
           } else {
             attempts++
             setTimeout(check, 50)
           }
-        }
-        _platformResolve = (p: Platform) => {
-          _cachedPlatform = p
-          resolve(p)
         }
         setTimeout(check, 50)
       })
