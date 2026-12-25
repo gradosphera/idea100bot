@@ -8,8 +8,20 @@
  */
 
 ;(function initTelegramFallback() {
-  // Если SDK уже загружен — ничего не трогаем
+  // Если Telegram SDK уже загружен — ничего не трогаем
   if (window.Telegram?.WebApp) return
+
+  // Если MAX SDK загружен с реальными данными — Telegram stub не нужен
+  // MAX-клиент тоже предоставляет window.Telegram.WebApp для совместимости,
+  // но реальные данные всегда в window.WebApp
+  if (window.WebApp && (
+    window.WebApp.initData ||
+    window.WebApp.platform ||
+    window.WebApp.deviceName ||
+    window.WebApp.version
+  )) {
+    return
+  }
 
   window.Telegram = window.Telegram || {}
   window.Telegram.WebApp = window.Telegram.WebApp || {}

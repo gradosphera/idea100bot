@@ -257,8 +257,9 @@ export function parseDeepLink(startParam: string | undefined): number | null {
 // ---------- BackButton ----------
 
 function getBackButton(): WebAppBackButton | undefined {
-  if (window.WebApp?.BackButton) return window.WebApp.BackButton
-  if (window.Telegram?.WebApp?.BackButton) return window.Telegram.WebApp.BackButton
+  const platform = getPlatform()
+  if (platform === 'max' && window.WebApp?.BackButton) return window.WebApp.BackButton
+  if (platform === 'telegram' && window.Telegram?.WebApp?.BackButton) return window.Telegram.WebApp.BackButton
   return undefined
 }
 
@@ -281,7 +282,8 @@ export const backButton = {
 
 export const haptic = {
   impact(style: 'light' | 'medium' | 'heavy'): void {
-    const hf = window.WebApp?.HapticFeedback ?? window.Telegram?.WebApp?.HapticFeedback
+    const platform = getPlatform()
+    const hf = platform === 'max' ? window.WebApp?.HapticFeedback : platform === 'telegram' ? window.Telegram?.WebApp?.HapticFeedback : undefined
     if (!hf) return
     try {
       ;(hf as HapticStyle).impactOccurred?.(style)
@@ -290,7 +292,8 @@ export const haptic = {
     }
   },
   notification(type: 'success' | 'error' | 'warning'): void {
-    const hf = window.WebApp?.HapticFeedback ?? window.Telegram?.WebApp?.HapticFeedback
+    const platform = getPlatform()
+    const hf = platform === 'max' ? window.WebApp?.HapticFeedback : platform === 'telegram' ? window.Telegram?.WebApp?.HapticFeedback : undefined
     if (!hf) return
     try {
       ;(hf as HapticStyle).notificationOccurred?.(type)
@@ -299,7 +302,8 @@ export const haptic = {
     }
   },
   selection(): void {
-    const hf = window.WebApp?.HapticFeedback ?? window.Telegram?.WebApp?.HapticFeedback
+    const platform = getPlatform()
+    const hf = platform === 'max' ? window.WebApp?.HapticFeedback : platform === 'telegram' ? window.Telegram?.WebApp?.HapticFeedback : undefined
     if (!hf) return
     try {
       ;(hf as HapticStyle).selectionChanged?.()
@@ -312,31 +316,29 @@ export const haptic = {
 // ---------- Ссылки ----------
 
 export function openExternalLink(url: string): void {
-  if (window.WebApp) {
-    // MAX
+  const platform = getPlatform()
+  if (platform === 'max') {
     if (url.startsWith('https://max.ru') || url.startsWith('https://t.me')) {
-      window.WebApp.openMaxLink?.(url)
+      window.WebApp?.openMaxLink?.(url)
     } else {
-      window.WebApp.openLink?.(url)
+      window.WebApp?.openLink?.(url)
     }
-  } else if (window.Telegram?.WebApp) {
-    // Telegram
+  } else if (platform === 'telegram') {
     if (url.startsWith('https://t.me')) {
-      window.Telegram.WebApp.openTelegramLink?.(url)
+      window.Telegram?.WebApp?.openTelegramLink?.(url)
     } else {
-      window.Telegram.WebApp.openLink?.(url)
+      window.Telegram?.WebApp?.openLink?.(url)
     }
   }
 }
 
 export function sharePost(text: string, link: string): void {
-  if (window.WebApp) {
-    // MAX
-    window.WebApp.shareMaxContent?.({ text, link })
-  } else if (window.Telegram?.WebApp) {
-    // Telegram — формируем ссылку t.me
+  const platform = getPlatform()
+  if (platform === 'max') {
+    window.WebApp?.shareMaxContent?.({ text, link })
+  } else if (platform === 'telegram') {
     const tgLink = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`
-    window.Telegram.WebApp.openTelegramLink?.(tgLink)
+    window.Telegram?.WebApp?.openTelegramLink?.(tgLink)
   }
 }
 
@@ -352,31 +354,49 @@ export function shareInitiative(text: string, initiativeId: number): void {
 // ---------- Closing confirmation ----------
 
 export function closingConfirmation(enable: boolean): void {
-  if (enable) {
-    window.WebApp?.enableClosingConfirmation?.()
-    window.Telegram?.WebApp?.enableClosingConfirmation?.()
-  } else {
-    window.WebApp?.disableClosingConfirmation?.()
-    window.Telegram?.WebApp?.disableClosingConfirmation?.()
+  const platform = getPlatform()
+  if (platform === 'max') {
+    if (enable) window.WebApp?.enableClosingConfirmation?.()
+    else window.WebApp?.disableClosingConfirmation?.()
+  } else if (platform === 'telegram') {
+    if (enable) window.Telegram?.WebApp?.enableClosingConfirmation?.()
+    else window.Telegram?.WebApp?.disableClosingConfirmation?.()
   }
 }
 
 // ---------- Тема ----------
 
 export function getThemeColor(): 'light' | 'dark' {
-  if (window.WebApp?.colorScheme) return window.WebApp.colorScheme
-  if (window.Telegram?.WebApp?.colorScheme) return window.Telegram.WebApp.colorScheme
+  const platform = getPlatform()
+  if (platform === 'max' && window.WebApp?.colorScheme) return window.WebApp.colorScheme
+  if (platform === 'telegram' && window.Telegram?.WebApp?.colorScheme) return window.Telegram.WebApp.colorScheme
   return 'light'
 }
 
 // ---------- Инициализация ----------
 
+let _cachedPlatform: Platform | null = null
+
+function getPlatform(): Platform {
+  if (_cachedPlatform) return _cachedPlatform
+  _cachedPlatform = detectPlatform()
+  return _cachedPlatform
+}
+
 export function ready(): void {
-  window.WebApp?.ready?.()
-  window.Telegram?.WebApp?.ready?.()
+  const platform = getPlatform()
+  if (platform === 'max') {
+    window.WebApp?.ready?.()
+  } else if (platform === 'telegram') {
+    window.Telegram?.WebApp?.ready?.()
+  }
 }
 
 export function expand(): void {
-  window.WebApp?.expand?.()
-  window.Telegram?.WebApp?.expand?.()
+  const platform = getPlatform()
+  if (platform === 'max') {
+    window.WebApp?.expand?.()
+  } else if (platform === 'telegram') {
+    window.Telegram?.WebApp?.expand?.()
+  }
 }
