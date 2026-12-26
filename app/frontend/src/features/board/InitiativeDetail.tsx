@@ -27,18 +27,13 @@ export function InitiativeDetail({
 
   const loadInitiative = useCallback(async () => {
     try {
-      console.log('[InitiativeDetail] Loading initiative:', initiativeId)
       setLoading(true)
       setError(null)
       const result = await getInitiative(initiativeId)
-      console.log('[InitiativeDetail] Loaded:', result)
       setInitiative(result.initiative)
       setComments(result.comments)
     } catch (err) {
-      console.error('[InitiativeDetail] Error loading initiative:', err)
-      const errorMsg = err instanceof Error ? err.message : 'Ошибка загрузки'
-      setError(errorMsg)
-      console.error('[InitiativeDetail] Full error:', JSON.stringify(err))
+      setError(err instanceof Error ? err.message : 'Ошибка загрузки')
     } finally {
       setLoading(false)
     }
@@ -53,16 +48,16 @@ export function InitiativeDetail({
     try {
       backButton.show()
       backButton.onClick(onClose)
-    } catch (e) {
-      console.error('[InitiativeDetail] BackButton error:', e)
+    } catch {
+      // BackButton not supported
     }
     return () => {
       document.documentElement.classList.remove('modal-open')
       try {
         backButton.offClick(onClose)
         backButton.hide()
-      } catch (e) {
-        console.error('[InitiativeDetail] BackButton cleanup error:', e)
+      } catch {
+        // BackButton not supported
       }
     }
   }, [onClose])

@@ -118,23 +118,15 @@ export async function listInitiatives(
 // ============================================
 
 export async function getInitiative(id: number): Promise<InitiativeDetail> {
-  console.log('[getInitiative] Fetching initiative id:', id)
-  
   const { data: initiative, error: initError } = await supabase
     .from('initiatives')
     .select('*')
     .eq('id', id)
     .single()
 
-  console.log('[getInitiative] Initiative result:', { data: initiative, error: initError })
-
-  if (initError) {
-    console.error('[getInitiative] Initiative fetch error:', initError)
-    throw initError
-  }
+  if (initError) throw initError
 
   if (!initiative) {
-    console.warn('[getInitiative] Initiative not found for id:', id)
     throw new Error('Инициатива не найдена')
   }
 
@@ -144,12 +136,7 @@ export async function getInitiative(id: number): Promise<InitiativeDetail> {
     .eq('initiative_id', id)
     .order('created_at', { ascending: true })
 
-  console.log('[getInitiative] Comments result:', { data: comments, error: commentsError })
-
-  if (commentsError) {
-    console.error('[getInitiative] Comments fetch error:', commentsError)
-    throw commentsError
-  }
+  if (commentsError) throw commentsError
 
   return {
     initiative: initiative as Initiative,
