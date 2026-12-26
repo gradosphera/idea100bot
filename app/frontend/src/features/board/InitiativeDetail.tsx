@@ -170,11 +170,13 @@ export function InitiativeDetail({
           <h1>{initiative.title}</h1>
 
           <p className="post-detail__author">
-            {stageLabels[initiative.stage] || initiative.stage} · {new Intl.DateTimeFormat('ru-RU', {
-              month: 'short',
-              day: 'numeric',
-              year: 'numeric',
-            }).format(new Date(initiative.created_at))}
+            {stageLabels[initiative.stage] || initiative.stage} · {initiative.created_at
+              ? new Intl.DateTimeFormat('ru-RU', {
+                  month: 'short',
+                  day: 'numeric',
+                  year: 'numeric',
+                }).format(new Date(initiative.created_at))
+              : ''}
           </p>
 
           <div className="post-detail__tags">
