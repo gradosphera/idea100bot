@@ -99,7 +99,7 @@ export function InitiativeDetail({
   const trackColor = initiative ? getTrackColor(initiative.track) : '#1a237e'
 
   // Парсим локацию и аудиторию
-  const parts = initiative?.location_audience.split(' — ') || []
+  const parts = initiative?.location_audience ? initiative.location_audience.split(' — ') : []
   const location = parts[0] || ''
   const audience = parts[1] || null
 
