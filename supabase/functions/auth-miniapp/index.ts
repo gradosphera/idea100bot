@@ -106,7 +106,8 @@ Deno.serve(async (req: Request) => {
           }
         )
         if (updateResp.ok) {
-          user = await updateResp.json()
+          const updated = await updateResp.json()
+          user = Array.isArray(updated) ? updated[0] : updated
         } else {
           user = existingUser
         }
@@ -141,7 +142,8 @@ Deno.serve(async (req: Request) => {
           headers: { 'Content-Type': 'application/json', ...corsHeaders },
         })
       }
-      user = await createResp.json()
+      const created = await createResp.json()
+      user = Array.isArray(created) ? created[0] : created
     }
 
     // === Возвращаем данные пользователя ===
