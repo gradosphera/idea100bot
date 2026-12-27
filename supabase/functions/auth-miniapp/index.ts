@@ -1,5 +1,6 @@
 // Edge Function: auth-miniapp
 // Авторизация через Telegram WebApp initData (доверяем initDataUnsafe от SDK)
+// Аватары сохраняются как base64 (не ссылки)
 
 const FETCH_TIMEOUT_MS = 8000
 
@@ -11,31 +12,52 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 }
 
 /**
- * Скачивает аватар через download-avatar Edge Function и возвращает base64.
+ * Скачивает аватар по URL и конвертирует в base64 (JPEG 128x128).
+ * Работает напрямую — Edge Functions не имеют CORS-ограничений.
  */
-async function fetchAvatarBase64(photoUrl: string, supabaseUrl: string, supabaseKey: string): Promise<string | null> {
+async function fetchAvatarBase64(photoUrl: string): Promise<string | null> {
   if (!photoUrl) return null
   try {
+    console.log('[avatar] fetching:', photoUrl)
     const resp = await withTimeout(
-      fetch(`${supabaseUrl}/functions/v1/download-avatar`, {
-        method: 'POST',
-        headers: {
-          'apikey': supabaseKey,
-          'Authorization': `Bearer ${supabaseKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ url: photoUrl }),
+      fetch(photoUrl, {
+        headers: { 'User-Agent': 'MtongaBot/1.0' },
       }),
       FETCH_TIMEOUT_MS
     )
+    console.log('[avatar] status:', resp.status, 'type:', resp.headers.get('content-type'))
+
     if (!resp.ok) {
-      console.warn('[auth] download-avatar failed:', resp.status)
+      console.warn('[avatar] fetch failed:', resp.status)
       return null
     }
-    const data = await resp.json()
-    return data.base64 || null
+
+    const blob = await resp.blob()
+    console.log('[avatar] blob size:', blob.size, 'type:', blob.type)
+
+    // SVG нельзя обработать через canvas — пропускаем
+    if (blob.type === 'image/svg+xml') {
+      console.log('[avatar] skipping SVG')
+      return null
+    }
+
+    // Конвертируем в JPEG через OffscreenCanvas
+    const canvas = new OffscreenCanvas(128, 128)
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return null
+
+    const imgBuffer = await blob.arrayBuffer()
+    const img = await createImageBitmap(new Blob([imgBuffer], { type: blob.type }))
+
+    ctx.clearRect(0, 0, 128, 128)
+    ctx.drawImage(img, 0, 0, 128, 128)
+    img.close()
+
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.7)
+    console.log('[avatar] base64 length:', dataUrl.length)
+    return dataUrl
   } catch (err) {
-    console.warn('[auth] download-avatar error:', err instanceof Error ? err.message : String(err))
+    console.warn('[avatar] error:', err instanceof Error ? err.message : String(err))
     return null
   }
 }
@@ -66,12 +88,7 @@ Deno.serve(async (req: Request) => {
       })
     }
 
-    const botToken = platform === 'telegram'
-      ? Deno.env.get('TELEGRAM_BOT_TOKEN') || ''
-      : ''
-
     // === Парсим initData ===
-    // Telegram передаёт: key1=value1&key2=value2&hash=abc123
     const params = new URLSearchParams(initData)
     const userJson = params.get('user')
 
@@ -96,7 +113,7 @@ Deno.serve(async (req: Request) => {
     const userPhotoUrl = userObj?.photo_url || params.get('photo_url') || ''
     const startParam = params.get('start_param') || undefined
 
-    // === Записываем/обновляем пользователя в Supabase ===
+    // === DB credentials ===
     const supabaseUrl = Deno.env.get('DB_URL') || ''
     const supabaseKey = Deno.env.get('DB_KEY') || ''
 
@@ -107,14 +124,15 @@ Deno.serve(async (req: Request) => {
       })
     }
 
-    // Скачиваем аватар как base64 (обход CORS Telegram)
-    const userPhotoBase64 = await fetchAvatarBase64(userPhotoUrl, supabaseUrl, supabaseKey)
+    // === Скачиваем аватар как base64 ===
+    const userPhotoBase64 = await fetchAvatarBase64(userPhotoUrl)
     if (userPhotoBase64) {
-      console.log('[auth] avatar downloaded, length:', userPhotoBase64.length)
+      console.log('[auth] avatar saved, length:', userPhotoBase64.length)
     } else {
-      console.log('[auth] no avatar base64, url:', userPhotoUrl || '(none)')
+      console.log('[auth] no avatar (URL:', userPhotoUrl || '(none)', ')')
     }
 
+    // === Записываем/обновляем пользователя в Supabase ===
     let user: any
 
     // Сначала ищем существующего пользователя
@@ -152,7 +170,6 @@ Deno.serve(async (req: Request) => {
                 username: userUsername || null,
                 first_name: userFirstName || null,
                 last_name: userLastName || null,
-                photo_url: userPhotoUrl || null,
                 photo_base64: userPhotoBase64 || null,
               }),
             }
@@ -179,15 +196,14 @@ Deno.serve(async (req: Request) => {
             'Content-Type': 'application/json',
             'Prefer': 'return=representation',
           },
-      body: JSON.stringify({
-        platform,
-        external_id: userId,
-        username: userUsername || null,
-        first_name: userFirstName || null,
-        last_name: userLastName || null,
-        photo_url: userPhotoUrl || null,
-        photo_base64: userPhotoBase64 || null,
-      }),
+          body: JSON.stringify({
+            platform,
+            external_id: userId,
+            username: userUsername || null,
+            first_name: userFirstName || null,
+            last_name: userLastName || null,
+            photo_base64: userPhotoBase64 || null,
+          }),
         }),
         FETCH_TIMEOUT_MS
       )
@@ -212,7 +228,6 @@ Deno.serve(async (req: Request) => {
       username: user.username || userUsername || null,
       first_name: user.first_name || userFirstName || null,
       last_name: user.last_name || userLastName || null,
-      photo_url: user.photo_url || userPhotoUrl || null,
       photo_base64: user.photo_base64 || userPhotoBase64 || null,
       is_admin: user.role === 'admin',
       start_param: startParam,

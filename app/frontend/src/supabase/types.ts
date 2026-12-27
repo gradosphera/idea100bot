@@ -79,7 +79,6 @@ export interface AuthResponse {
   username: string | null
   first_name: string
   last_name: string | null
-  photo_url: string | null
   photo_base64: string | null
   is_admin: boolean
   start_param: string | undefined

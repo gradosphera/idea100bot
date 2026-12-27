@@ -8,8 +8,8 @@ export interface CommentComposerProps {
   userId: string
   /** Имя пользователя для комментария */
   userName?: string
-  /** URL аватара пользователя (скачивается при отправке) */
-  userPhotoUrl?: string | null
+  /** Base64 аватар пользователя (уже готовый, не требуется скачивание) */
+  userPhotoBase64?: string | null
   /** Тип контента: 'post' или 'initiative' */
   contentType: 'post' | 'initiative'
   /** Платформа пользователя: 'telegram' | 'max' */
@@ -22,7 +22,7 @@ export function CommentComposer({
   contentId,
   userId,
   userName = '',
-  userPhotoUrl = null,
+  userPhotoBase64 = null,
   contentType,
   platform = 'telegram',
   onSend,
@@ -39,30 +39,17 @@ export function CommentComposer({
 
     console.log('[CommentComposer] submit:', {
       contentType,
-      userPhotoUrl,
+      hasPhotoBase64: !!userPhotoBase64,
       userName,
       contentId,
     })
 
     try {
       if (contentType === 'initiative') {
-        const { addComment, urlToBase64 } = await import('../../supabase/initiatives')
+        const { addComment } = await import('../../supabase/initiatives')
 
-        let photoBase64: string | null = null
-        if (userPhotoUrl) {
-          console.log('[CommentComposer] downloading avatar:', userPhotoUrl)
-          try {
-            photoBase64 = await urlToBase64(userPhotoUrl)
-            console.log('[CommentComposer] avatar result:', photoBase64 ? `OK (${photoBase64.length} chars)` : 'NULL')
-          } catch (downloadErr) {
-            console.error('[CommentComposer] avatar download error:', downloadErr)
-          }
-        } else {
-          console.warn('[CommentComposer] no userPhotoUrl provided')
-        }
-
-        console.log('[CommentComposer] calling addComment with photoBase64:', photoBase64 ? 'present' : 'NULL')
-        await addComment(Number(contentId), userId, userName, body.trim(), platform, photoBase64, false)
+        console.log('[CommentComposer] calling addComment with photoBase64:', userPhotoBase64 ? 'present' : 'NULL')
+        await addComment(Number(contentId), userId, userName, body.trim(), platform, userPhotoBase64, false)
       } else {
         const { createComment } = await import('../../supabase/content')
         await createComment(contentId, userId, body.trim(), false)
