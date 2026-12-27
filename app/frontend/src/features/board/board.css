@@ -545,6 +545,14 @@
   color: var(--tg-fallback-hint);
 }
 
+.initiative-card__stats svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: var(--tg-fallback-hint);
+  display: block;
+}
+
 .initiative-card__source {
   display: block;
   font-size: 11px;

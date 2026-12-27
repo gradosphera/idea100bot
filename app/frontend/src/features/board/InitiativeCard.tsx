@@ -1,6 +1,7 @@
 import { memo } from 'react'
 import type { Initiative } from '../../supabase/initiatives'
 import { getTrackLabel, getTrackIcon, getTrackColor } from '../../config/tracks'
+import { TelegramIcon } from '../../components/TelegramIcon'
 
 export const InitiativeCard = memo(function InitiativeCard({
   initiative,
@@ -72,8 +73,12 @@ export const InitiativeCard = memo(function InitiativeCard({
             <span className="initiative-card__date">{date}</span>
           </span>
           <span className="initiative-card__stats">
-            <span title="Голоса">▲ {upvotes}</span>
-            <span title="Комментарии">💬 {comments}</span>
+            <span title="Голоса">
+              <TelegramIcon name="thumb-up" /> {upvotes}
+            </span>
+            <span title="Комментарии">
+              <TelegramIcon name="reply" /> {comments}
+            </span>
           </span>
         </span>
 

@@ -96,7 +96,6 @@ export function Main({
               <Avatar
                 name={user.first_name}
                 photoURL={user.photo_url ?? undefined}
-                className="bottomnav__avatar"
               />
             </span>
           </button>

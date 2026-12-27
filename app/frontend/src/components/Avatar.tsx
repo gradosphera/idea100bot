@@ -3,7 +3,7 @@ import { fetchAvatar } from '../api/index'
 
 type Props = {
   name: string
-  className: string
+  className?: string
   path?: string
   photoURL?: string
   photoBase64?: string
@@ -72,7 +72,7 @@ export function Avatar({ name, className, path, photoURL, photoBase64 }: Props) 
 
   if (failed || !objectURL) {
     return (
-      <span className={`${className} avatar--fallback`} aria-hidden="true">
+      <span className={`${className ?? ''} avatar--fallback`} aria-hidden="true">
         {initial}
       </span>
     )
