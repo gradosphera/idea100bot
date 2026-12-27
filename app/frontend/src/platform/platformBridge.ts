@@ -114,12 +114,19 @@ declare global {
 /**
  * Определяет платформу на основе наличия Telegram/MAX SDK.
  * Проверяет initData (реальные данные от SDK) и наличие объекта WebApp (stub).
+ * Приоритет у Telegram: если запущено в Telegram, используем его нативный SDK,
+ * даже если MAX SDK тоже загружен (max-web-app.js есть в index.html).
  */
 export function detectPlatform(): Platform {
   if (typeof window === 'undefined') return 'web'
 
   const webApp = (window as any).WebApp
   const tgWebApp = window.Telegram?.WebApp
+
+  // Telegram SDK загружен (stub или реальный) — приоритет при запуске в Telegram
+  if (tgWebApp) {
+    return 'telegram'
+  }
 
   // MAX SDK загружен из CDN и имеет реальные данные (initData, platform, version, deviceName)
   if (webApp && (
@@ -136,24 +143,10 @@ export function detectPlatform(): Platform {
     return 'max'
   }
 
-  // Реальные данные от Telegram SDK
-  if (tgWebApp?.initData && tgWebApp.initData.length > 0) {
-    return 'telegram'
-  }
-
-  // initDataUnsafe с реальным пользователем (MAX или Telegram)
+  // initDataUnsafe с реальным пользователем (MAX)
   const maxUser = webApp?.initDataUnsafe?.user
-  const tgUser = tgWebApp?.initDataUnsafe?.user
   if (maxUser && (maxUser as { id?: number }).id) {
     return 'max'
-  }
-  if (tgUser && (tgUser as { id?: number }).id) {
-    return 'telegram'
-  }
-
-  // Telegram SDK загружен (stub или реальный)
-  if (tgWebApp) {
-    return 'telegram'
   }
 
   // MAX SDK загружен (stub)
