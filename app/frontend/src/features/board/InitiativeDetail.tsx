@@ -106,6 +106,8 @@ export function InitiativeDetail({
   const location = parts[0] || ''
   const audience = parts[1] || null
 
+  console.log('[InitiativeDetail] render:', { error, loading, initiative: !!initiative, trackLabel, location })
+
   if (error) {
     return (
       <div className="post-detail">
