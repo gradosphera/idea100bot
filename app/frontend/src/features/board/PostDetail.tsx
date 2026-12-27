@@ -43,7 +43,7 @@ export function PostDetail({
 
   useEffect(() => {
     document.documentElement.classList.add('modal-open')
-    let intervalId: ReturnType<typeof setInterval> | null = null
+    let intervalId: ReturnType<typeof setInterval> | undefined
     let attempts = 0
     const maxAttempts = 30 // 3 секунды максимум
 
@@ -62,15 +62,15 @@ export function PostDetail({
       intervalId = setInterval(() => {
         attempts++
         if (backButton.visible && setupBackButton()) {
-          clearInterval(intervalId)
-          intervalId = null
+          clearInterval(intervalId!)
+          intervalId = undefined
         } else if (attempts >= maxAttempts) {
           if (setupBackButton()) {
-            clearInterval(intervalId)
-            intervalId = null
+            clearInterval(intervalId!)
+            intervalId = undefined
           } else {
-            clearInterval(intervalId)
-            intervalId = null
+            clearInterval(intervalId!)
+            intervalId = undefined
           }
         }
       }, 100)
@@ -82,7 +82,6 @@ export function PostDetail({
       document.documentElement.classList.remove('modal-open')
       if (intervalId) {
         clearInterval(intervalId)
-        intervalId = null
       }
       try {
         backButton.offClick(onClose)

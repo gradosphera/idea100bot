@@ -47,7 +47,7 @@ export function InitiativeDetail({
 
   useEffect(() => {
     document.documentElement.classList.add('modal-open')
-    let intervalId: ReturnType<typeof setInterval> | null = null
+    let intervalId: ReturnType<typeof setInterval> | undefined
     let attempts = 0
     const maxAttempts = 30 // 3 секунды максимум
 
@@ -67,16 +67,16 @@ export function InitiativeDetail({
       intervalId = setInterval(() => {
         attempts++
         if (backButton.visible && setupBackButton()) {
-          clearInterval(intervalId)
-          intervalId = null
+          clearInterval(intervalId!)
+          intervalId = undefined
         } else if (attempts >= maxAttempts) {
           // Фоллбэк: пробуем принудительно
           if (setupBackButton()) {
-            clearInterval(intervalId)
-            intervalId = null
+            clearInterval(intervalId!)
+            intervalId = undefined
           } else {
-            clearInterval(intervalId)
-            intervalId = null
+            clearInterval(intervalId!)
+            intervalId = undefined
           }
         }
       }, 100)
@@ -88,7 +88,6 @@ export function InitiativeDetail({
       document.documentElement.classList.remove('modal-open')
       if (intervalId) {
         clearInterval(intervalId)
-        intervalId = null
       }
       try {
         backButton.offClick(onClose)
