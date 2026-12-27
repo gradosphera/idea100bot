@@ -1,7 +1,0 @@
-{
-  "buildCommand": "cd app/frontend && rm -rf node_modules dist && npm install && npm run build",
-  "outputDirectory": "app/frontend/dist",
-  "rewrites": [
-    { "source": "/(.*)", "destination": "/$1" }
-  ]
-}
