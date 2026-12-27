@@ -18,7 +18,8 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    const { url }: { url: string } = await req.json()
+    const body = await req.json()
+    const { url, token }: { url: string; token?: string } = body
     console.log('[download-avatar] received URL:', url)
 
     if (!url) {

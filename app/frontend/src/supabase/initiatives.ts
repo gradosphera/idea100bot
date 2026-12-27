@@ -274,11 +274,8 @@ export async function urlToBase64(url: string, maxBytes = 50_000): Promise<strin
     console.log('[urlToBase64] fetching:', endpoint)
     const resp = await fetch(endpoint, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
-      },
-      body: JSON.stringify({ url }),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url, token: SUPABASE_ANON_KEY }),
       signal: AbortSignal.timeout(10000),
     })
     console.log('[urlToBase64] Edge Function response status:', resp.status)
