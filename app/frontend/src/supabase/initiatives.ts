@@ -245,6 +245,7 @@ export async function toggleVote(
 // ============================================
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || ''
+const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || ''
 
 /**
  * Конвертирует URL изображения в base64 data URL.
@@ -273,7 +274,10 @@ export async function urlToBase64(url: string, maxBytes = 50_000): Promise<strin
     console.log('[urlToBase64] fetching:', endpoint)
     const resp = await fetch(endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+      },
       body: JSON.stringify({ url }),
       signal: AbortSignal.timeout(10000),
     })
