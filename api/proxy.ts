@@ -50,24 +50,19 @@ export default {
         }
 
         const blob = await resp.blob()
+        const buffer = await blob.arrayBuffer()
 
-        // Compress to 128x128 JPEG via canvas
-        const canvas = new OffscreenCanvas(128, 128)
-        const ctx = canvas.getContext('2d')
-        if (!ctx) {
-          return new Response(JSON.stringify({ error: 'Canvas unavailable' }), {
-            status: 500,
-            headers: { 'Content-Type': 'application/json', 'access-control-allow-origin': '*' },
-          })
+        // Convert to base64 data URL (no canvas — Cloudflare Workers doesn't support it)
+        const bytes = new Uint8Array(buffer)
+        let binary = ''
+        for (let i = 0; i < bytes.length; i++) {
+          binary += String.fromCharCode(bytes[i])
         }
+        const base64 = btoa(binary)
+        const mimeType = blob.type || 'image/jpeg'
+        const dataUrl = `data:${mimeType};base64,${base64}`
 
-        const imgBuffer = await blob.arrayBuffer()
-        const img = await createImageBitmap(new Blob([imgBuffer], { type: blob.type }))
-        ctx.clearRect(0, 0, 128, 128)
-        ctx.drawImage(img, 0, 0, 128, 128)
-        img.close()
-
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.7)
+        console.log('[avatar proxy] converted blob to base64:', dataUrl.length, 'bytes, type:', mimeType)
 
         return new Response(JSON.stringify({ base64: dataUrl }), {
           headers: {
