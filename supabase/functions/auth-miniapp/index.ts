@@ -13,31 +13,22 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 
 /**
  * Конвертирует Blob в JPEG base64 (128x128).
+ * Использует createImageBitmap для совместимости с Deno edge runtime.
  */
-function blobToJpeg(blob: Blob): Promise<string | null> {
-  return new Promise((resolve) => {
-    try {
-      const reader = new FileReader()
-      reader.onload = async () => {
-        const img = new Image()
-        img.onload = () => {
-          const canvas = new OffscreenCanvas(128, 128)
-          const ctx = canvas.getContext('2d')
-          if (!ctx) { img.src = ''; resolve(null); return }
-          ctx.clearRect(0, 0, 128, 128)
-          ctx.drawImage(img, 0, 0, 128, 128)
-          img.src = ''
-          resolve(canvas.toDataURL('image/jpeg', 0.7))
-        }
-        img.onerror = () => { img.src = ''; resolve(null) }
-        img.src = reader.result as string
-      }
-      reader.onerror = () => resolve(null)
-      reader.readAsDataURL(blob)
-    } catch {
-      resolve(null)
-    }
-  })
+async function blobToJpeg(blob: Blob): Promise<string | null> {
+  if (!blob.size) return null
+  try {
+    const img = await createImageBitmap(blob)
+    const canvas = new OffscreenCanvas(128, 128)
+    const ctx = canvas.getContext('2d')
+    if (!ctx) { img.close(); return null }
+    ctx.clearRect(0, 0, 128, 128)
+    ctx.drawImage(img, 0, 0, 128, 128)
+    img.close()
+    return canvas.toDataURL('image/jpeg', 0.7)
+  } catch {
+    return null
+  }
 }
 
 /**
@@ -144,6 +135,52 @@ function generateInitialsAvatar(name: string): string {
   return `data:image/svg+xml;base64,${b64}`
 }
 
+/**
+ * Скачивает аватар по URL (data URL или обычный URL) и конвертирует в base64.
+ * Для MAX — формат webp, для Telegram — формат jpeg.
+ * Размер: 128x128, качество 0.7.
+ */
+async function fetchAndConvertAvatar(
+  photoUrl: string,
+  platform: 'telegram' | 'max',
+): Promise<string | null> {
+  if (!photoUrl) return null
+
+  let blob: Blob
+
+  // Если это data URL — извлекаем blob
+  if (photoUrl.startsWith('data:')) {
+    const res = await fetch(photoUrl)
+    blob = await res.blob()
+  } else {
+    // Обычный URL — скачиваем
+    const resp = await withTimeout(fetch(photoUrl, {
+      headers: { 'User-Agent': 'MtongaBot/1.0' },
+    }), FETCH_TIMEOUT_MS)
+    if (!resp.ok) return null
+    blob = await resp.blob()
+  }
+
+  if (!blob.size) return null
+
+  // Конвертируем в целевой формат
+  try {
+    const imgBlob = new Blob([blob], { type: blob.type || 'image/jpeg' })
+    const img = await createImageBitmap(imgBlob)
+    const canvas = new OffscreenCanvas(128, 128)
+    const ctx = canvas.getContext('2d')
+    if (!ctx) { img.close(); return null }
+    ctx.clearRect(0, 0, 128, 128)
+    ctx.drawImage(img, 0, 0, 128, 128)
+    img.close()
+
+    const format = platform === 'max' ? 'image/webp' : 'image/jpeg'
+    return canvas.toDataURL(format, 0.7)
+  } catch {
+    return null
+  }
+}
+
 Deno.serve(async (req: Request) => {
   const corsHeaders = {
     'Access-Control-Allow-Origin': '*',
@@ -192,7 +229,9 @@ Deno.serve(async (req: Request) => {
     const userFirstName = userObj?.first_name || params.get('first_name') || ''
     const userLastName = userObj?.last_name || params.get('last_name') || ''
     const userUsername = userObj?.username || params.get('username') || ''
-    const userPhotoUrl = userObj?.photo_url || params.get('photo_url') || ''
+    // Telegram: photo_url
+    // MAX: avatar_url / full_avatar_url
+    const userPhotoUrl = userObj?.photo_url || userObj?.avatar_url || userObj?.full_avatar_url || params.get('photo_url') || ''
     const startParam = params.get('start_param') || undefined
 
     // === DB credentials ===
@@ -207,19 +246,25 @@ Deno.serve(async (req: Request) => {
       })
     }
 
-    // === Скачиваем аватар через Bot API ===
+    // === Скачиваем аватар ===
     let userPhotoBase64: string | null = null
-    
+
+    // Telegram: скачиваем аватар через Bot API
     if (platform === 'telegram' && telegramBotToken && userId) {
       userPhotoBase64 = await fetchAvatarViaBotApi(telegramBotToken, userId)
     }
 
-    // Если Bot API не вернул фото — генерируем аватар с инициалами
+    // MAX / общий fallback: скачиваем аватар по URL из initData
+    if (!userPhotoBase64 && userPhotoUrl) {
+      userPhotoBase64 = await fetchAndConvertAvatar(userPhotoUrl, platform)
+    }
+
+    // Если ни один способ не сработал — генерируем аватар с инициалами
     if (!userPhotoBase64) {
       userPhotoBase64 = generateInitialsAvatar(userFirstName || 'U')
       console.log('[auth] generated initials avatar, length:', userPhotoBase64.length)
     } else {
-      console.log('[auth] saved avatar via Bot API, length:', userPhotoBase64.length)
+      console.log('[auth] saved avatar, length:', userPhotoBase64.length)
     }
 
     // === Записываем/обновляем пользователя в Supabase ===
