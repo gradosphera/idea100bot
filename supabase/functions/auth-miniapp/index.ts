@@ -1,6 +1,6 @@
 // Edge Function: auth-miniapp
 // Авторизация через Telegram WebApp initData
-// Аватары скачиваются через Telegram Bot API и сохраняются как base64 (JPEG)
+// Аватары скачиваются через Telegram Bot API и сохраняются как base64
 
 const FETCH_TIMEOUT_MS = 8000
 
@@ -12,60 +12,86 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 }
 
 /**
- * Скачивает аватар через Telegram Bot API и конвертирует в base64 (JPEG 128x128).
+ * Конвертирует Blob в JPEG base64 (128x128).
+ */
+function blobToJpeg(blob: Blob): Promise<string | null> {
+  return new Promise((resolve) => {
+    try {
+      const reader = new FileReader()
+      reader.onload = async () => {
+        const img = new Image()
+        img.onload = () => {
+          const canvas = new OffscreenCanvas(128, 128)
+          const ctx = canvas.getContext('2d')
+          if (!ctx) { img.src = ''; resolve(null); return }
+          ctx.clearRect(0, 0, 128, 128)
+          ctx.drawImage(img, 0, 0, 128, 128)
+          img.src = ''
+          resolve(canvas.toDataURL('image/jpeg', 0.7))
+        }
+        img.onerror = () => { img.src = ''; resolve(null) }
+        img.src = reader.result as string
+      }
+      reader.onerror = () => resolve(null)
+      reader.readAsDataURL(blob)
+    } catch {
+      resolve(null)
+    }
+  })
+}
+
+/**
+ * Скачивает аватар через Telegram Bot API и конвертирует в base64.
  * Bot API возвращает реальные фото, а не SVG-заглушки.
  */
-async function fetchAvatarBase64(botToken: string, userId: string): Promise<string | null> {
+async function fetchAvatarViaBotApi(botToken: string, userId: string): Promise<string | null> {
   if (!botToken || !userId) return null
+  
   try {
-    console.log('[avatar] fetching via Bot API for user:', userId)
+    console.log('[avatar] Bot API getUserProfilePhotos for user:', userId)
     
-    // Получаем файл фото через Bot API
+    // Получаем список фото пользователя
+    const profileResp = await withTimeout(
+      fetch(`https://api.telegram.org/bot${botToken}/getUserProfilePhotos?user_id=${userId}&limit=1`),
+      FETCH_TIMEOUT_MS
+    )
+
+    if (!profileResp.ok) {
+      console.warn('[avatar] getUserProfilePhotos failed:', profileResp.status)
+      return null
+    }
+
+    const profileData = await profileResp.json()
+    
+    if (!profileData.ok || !profileData.result?.photos?.[0]?.[0]) {
+      console.log('[avatar] no photo found via Bot API')
+      return null
+    }
+
+    const fileId = profileData.result.photos[0][0].file_id
+    console.log('[avatar] file_id:', fileId)
+
+    // Получаем URL файла
     const fileResp = await withTimeout(
-      fetch(`https://api.telegram.org/bot${botToken}/getUserProfilePhotos?user_id=${userId}&limit=1`, {
-        method: 'GET',
-      }),
+      fetch(`https://api.telegram.org/bot${botToken}/getFile?file_id=${fileId}`),
       FETCH_TIMEOUT_MS
     )
 
     if (!fileResp.ok) {
-      console.warn('[avatar] Bot API getUserProfilePhotos failed:', fileResp.status)
+      console.warn('[avatar] getFile failed:', fileResp.status)
       return null
     }
 
     const fileData = await fileResp.json()
-    
-    if (!fileData.ok || !fileData.result?.photos?.[0]?.[0]) {
-      console.log('[avatar] no photo found for user:', userId)
+    if (!fileData.ok || !fileData.result?.file_path) {
+      console.warn('[avatar] no file_path')
       return null
     }
-
-    const fileId = fileData.result.photos[0][0].file_id
-    console.log('[avatar] file_id:', fileId)
-
-    // Получаем URL файла
-    const fileUrlResp = await withTimeout(
-      fetch(`https://api.telegram.org/bot${botToken}/getFile?file_id=${fileId}`, {
-        method: 'GET',
-      }),
-      FETCH_TIMEOUT_MS
-    )
-
-    if (!fileUrlResp.ok) {
-      console.warn('[avatar] Bot API getFile failed:', fileUrlResp.status)
-      return null
-    }
-
-    const fileUrlData = await fileUrlResp.json()
-    if (!fileUrlData.ok || !fileUrlData.result?.file_path) {
-      console.warn('[avatar] no file_path in response')
-      return null
-    }
-
-    const fileUrl = `https://api.telegram.org/file/bot${botToken}/${fileUrlData.result.file_path}`
-    console.log('[avatar] downloading from:', fileUrl)
 
     // Скачиваем файл
+    const fileUrl = `https://api.telegram.org/file/bot${botToken}/${fileData.result.file_path}`
+    console.log('[avatar] downloading from:', fileUrl)
+
     const downloadResp = await withTimeout(
       fetch(fileUrl, {
         headers: { 'User-Agent': 'MtongaBot/1.0' },
@@ -81,33 +107,22 @@ async function fetchAvatarBase64(botToken: string, userId: string): Promise<stri
     const blob = await downloadResp.blob()
     console.log('[avatar] blob size:', blob.size, 'type:', blob.type)
 
-    // Конвертируем в JPEG через OffscreenCanvas
-    const canvas = new OffscreenCanvas(128, 128)
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return null
-
-    const imgBuffer = await blob.arrayBuffer()
-    const img = await createImageBitmap(new Blob([imgBuffer], { type: blob.type }))
-
-    ctx.clearRect(0, 0, 128, 128)
-    ctx.drawImage(img, 0, 0, 128, 128)
-    img.close()
-
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.7)
-    console.log('[avatar] JPEG base64 length:', dataUrl.length)
-    return dataUrl
+    const result = await blobToJpeg(blob)
+    if (result) {
+      console.log('[avatar] success, length:', result.length)
+      return result
+    }
   } catch (err) {
-    console.warn('[avatar] error:', err instanceof Error ? err.message : String(err))
-    return null
+    console.warn('[avatar] Bot API error:', err instanceof Error ? err.message : String(err))
   }
+
+  return null
 }
 
 /**
  * Генерирует SVG-аватар с инициалами и возвращает как base64.
- * Цвет фона зависит от имени пользователя (детерминированный).
  */
 function generateInitialsAvatar(name: string): string {
-  // Детерминированный цвет из имени
   let hash = 0
   for (let i = 0; i < name.length; i++) {
     hash = name.charCodeAt(i) + ((hash << 5) - hash)
@@ -192,10 +207,11 @@ Deno.serve(async (req: Request) => {
       })
     }
 
-    // === Скачиваем аватар через Bot API (только для Telegram) ===
+    // === Скачиваем аватар через Bot API ===
     let userPhotoBase64: string | null = null
-    if (platform === 'telegram' && telegramBotToken) {
-      userPhotoBase64 = await fetchAvatarBase64(telegramBotToken, userId)
+    
+    if (platform === 'telegram' && telegramBotToken && userId) {
+      userPhotoBase64 = await fetchAvatarViaBotApi(telegramBotToken, userId)
     }
 
     // Если Bot API не вернул фото — генерируем аватар с инициалами
@@ -203,13 +219,12 @@ Deno.serve(async (req: Request) => {
       userPhotoBase64 = generateInitialsAvatar(userFirstName || 'U')
       console.log('[auth] generated initials avatar, length:', userPhotoBase64.length)
     } else {
-      console.log('[auth] downloaded avatar via Bot API, length:', userPhotoBase64.length)
+      console.log('[auth] saved avatar via Bot API, length:', userPhotoBase64.length)
     }
 
     // === Записываем/обновляем пользователя в Supabase ===
     let user: any
 
-    // Сначала ищем существующего пользователя
     const getResp = await withTimeout(
       fetch(
         `${supabaseUrl}/rest/v1/users?platform=eq.${platform}&external_id=eq.${userId}&select=*`,
@@ -227,7 +242,6 @@ Deno.serve(async (req: Request) => {
     if (getResp.ok) {
       const users = await getResp.json()
       if (users.length > 0) {
-        // Обновляем существующего
         const existingUser = users[0]
         const updateResp = await withTimeout(
           fetch(
@@ -259,7 +273,6 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    // Если не нашли — создаём нового
     if (!user) {
       const createResp = await withTimeout(
         fetch(`${supabaseUrl}/rest/v1/users`, {
