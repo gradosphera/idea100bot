@@ -96,14 +96,6 @@ Deno.serve(async (req: Request) => {
     const userPhotoUrl = userObj?.photo_url || params.get('photo_url') || ''
     const startParam = params.get('start_param') || undefined
 
-    // Скачиваем аватар как base64 (обход CORS Telegram)
-    const userPhotoBase64 = await fetchAvatarBase64(userPhotoUrl, supabaseUrl, supabaseKey)
-    if (userPhotoBase64) {
-      console.log('[auth] avatar downloaded, length:', userPhotoBase64.length)
-    } else {
-      console.log('[auth] no avatar base64, url:', userPhotoUrl || '(none)')
-    }
-
     // === Записываем/обновляем пользователя в Supabase ===
     const supabaseUrl = Deno.env.get('DB_URL') || ''
     const supabaseKey = Deno.env.get('DB_KEY') || ''
@@ -113,6 +105,14 @@ Deno.serve(async (req: Request) => {
         status: 500,
         headers: { 'Content-Type': 'application/json', ...corsHeaders },
       })
+    }
+
+    // Скачиваем аватар как base64 (обход CORS Telegram)
+    const userPhotoBase64 = await fetchAvatarBase64(userPhotoUrl, supabaseUrl, supabaseKey)
+    if (userPhotoBase64) {
+      console.log('[auth] avatar downloaded, length:', userPhotoBase64.length)
+    } else {
+      console.log('[auth] no avatar base64, url:', userPhotoUrl || '(none)')
     }
 
     let user: any
