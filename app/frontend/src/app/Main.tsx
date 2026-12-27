@@ -92,12 +92,11 @@ export function Main({
             type="button"
             aria-label="Профиль"
           >
-            <span className="bottomnav__avatar">
-              <Avatar
-                name={user.first_name}
-                photoURL={user.photo_url ?? undefined}
-              />
-            </span>
+            <Avatar
+              name={user.first_name}
+              photoURL={user.photo_url ?? undefined}
+              className="bottomnav__avatar"
+            />
           </button>
         </div>
       </nav>
