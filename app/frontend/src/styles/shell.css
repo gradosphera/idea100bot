@@ -1,5 +1,6 @@
 .screen {
-  height: var(--app-viewport-height);
+  flex: 1;
+  min-height: 0;
   overflow: hidden;
   padding-top: calc(var(--app-safe-top) + 8px);
   padding-bottom: calc(80px + max(var(--app-safe-bottom), 12px));
