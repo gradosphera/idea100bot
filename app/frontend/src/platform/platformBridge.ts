@@ -252,9 +252,10 @@ export function parseDeepLink(startParam: string | undefined): number | null {
 // ---------- BackButton ----------
 
 function getBackButton(): WebAppBackButton | undefined {
-  const platform = getPlatform()
-  if (platform === 'max' && window.WebApp?.BackButton) return window.WebApp.BackButton
-  if (platform === 'telegram' && window.Telegram?.WebApp?.BackButton) return window.Telegram.WebApp.BackButton
+  // Проверяем SDK напрямую, без кэшированной платформы
+  // Telegram SDK может инициализироваться асинхронно
+  if (window.Telegram?.WebApp?.BackButton) return window.Telegram.WebApp.BackButton
+  if (window.WebApp?.BackButton) return window.WebApp.BackButton
   return undefined
 }
 
@@ -270,6 +271,10 @@ export const backButton = {
   },
   offClick(cb: () => void): void {
     getBackButton()?.offClick(cb)
+  },
+  get visible(): boolean {
+    const btn = getBackButton()
+    return btn?.visible ?? false
   },
 }
 

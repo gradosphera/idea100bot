@@ -44,39 +44,38 @@ export function PostDetail({
   useEffect(() => {
     document.documentElement.classList.add('modal-open')
     let intervalId: ReturnType<typeof setInterval> | null = null
-    let setup = false
+    let attempts = 0
+    const maxAttempts = 30 // 3 секунды максимум
 
-    try {
-      backButton.show()
-      backButton.onClick(onClose)
-      setup = true
-    } catch {
-      // BackButton not supported
+    const setupBackButton = () => {
+      try {
+        backButton.show()
+        backButton.onClick(onClose)
+        return true
+      } catch {
+        return false
+      }
     }
 
-    // Telegram BackButton может быть не готов сразу — повторяем попытку
-    if (!setup) {
-      let attempts = 0
+    // Telegram BackButton инициализируется асинхронно — проверяем visible
+    if (!backButton.visible) {
       intervalId = setInterval(() => {
         attempts++
-        try {
-          backButton.show()
-          backButton.onClick(onClose)
-          setup = true
-          if (intervalId) {
+        if (backButton.visible && setupBackButton()) {
+          clearInterval(intervalId)
+          intervalId = null
+        } else if (attempts >= maxAttempts) {
+          if (setupBackButton()) {
             clearInterval(intervalId)
             intervalId = null
-          }
-        } catch {
-          // still not ready
-        }
-        if (attempts >= 20) {
-          if (intervalId) {
+          } else {
             clearInterval(intervalId)
             intervalId = null
           }
         }
       }, 100)
+    } else {
+      setupBackButton()
     }
 
     return () => {
@@ -85,13 +84,11 @@ export function PostDetail({
         clearInterval(intervalId)
         intervalId = null
       }
-      if (setup) {
-        try {
-          backButton.offClick(onClose)
-          backButton.hide()
-        } catch {
-          // BackButton not supported
-        }
+      try {
+        backButton.offClick(onClose)
+        backButton.hide()
+      } catch {
+        // BackButton not supported
       }
     }
   }, [onClose])
