@@ -979,6 +979,51 @@
   gap: 8px;
 }
 
+/* Comment card */
+.comment-card {
+  background: var(--tg-fallback-section-bg);
+  border-radius: 12px;
+  padding: 12px 16px;
+}
+
+.comment-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.comment-card__author {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--tg-fallback-text);
+}
+
+.comment-card__date {
+  font-size: 12px;
+  color: var(--tg-fallback-hint);
+  flex-shrink: 0;
+}
+
+.comment-card__body {
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--tg-fallback-text);
+  margin: 0;
+}
+
+.comment-card__badge {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--tg-fallback-accent);
+  background: var(--tg-fallback-secondary-bg);
+  border-radius: 6px;
+}
+
 /* Skeleton */
 .detail-skeleton {
   padding: 16px;

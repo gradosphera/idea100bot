@@ -43,12 +43,56 @@ export function PostDetail({
 
   useEffect(() => {
     document.documentElement.classList.add('modal-open')
-    backButton.show()
-    backButton.onClick(onClose)
+    let intervalId: ReturnType<typeof setInterval> | null = null
+    let setup = false
+
+    try {
+      backButton.show()
+      backButton.onClick(onClose)
+      setup = true
+    } catch {
+      // BackButton not supported
+    }
+
+    // Telegram BackButton может быть не готов сразу — повторяем попытку
+    if (!setup) {
+      let attempts = 0
+      intervalId = setInterval(() => {
+        attempts++
+        try {
+          backButton.show()
+          backButton.onClick(onClose)
+          setup = true
+          if (intervalId) {
+            clearInterval(intervalId)
+            intervalId = null
+          }
+        } catch {
+          // still not ready
+        }
+        if (attempts >= 20) {
+          if (intervalId) {
+            clearInterval(intervalId)
+            intervalId = null
+          }
+        }
+      }, 100)
+    }
+
     return () => {
       document.documentElement.classList.remove('modal-open')
-      backButton.offClick(onClose)
-      backButton.hide()
+      if (intervalId) {
+        clearInterval(intervalId)
+        intervalId = null
+      }
+      if (setup) {
+        try {
+          backButton.offClick(onClose)
+          backButton.hide()
+        } catch {
+          // BackButton not supported
+        }
+      }
     }
   }, [onClose])
 

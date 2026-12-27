@@ -47,19 +47,55 @@ export function InitiativeDetail({
 
   useEffect(() => {
     document.documentElement.classList.add('modal-open')
+    let intervalId: ReturnType<typeof setInterval> | null = null
+    let setup = false
+
     try {
       backButton.show()
       backButton.onClick(onClose)
+      setup = true
     } catch {
       // BackButton not supported
     }
+
+    // Telegram BackButton может быть не готов сразу — повторяем попытку
+    if (!setup) {
+      let attempts = 0
+      intervalId = setInterval(() => {
+        attempts++
+        try {
+          backButton.show()
+          backButton.onClick(onClose)
+          setup = true
+          if (intervalId) {
+            clearInterval(intervalId)
+            intervalId = null
+          }
+        } catch {
+          // still not ready
+        }
+        if (attempts >= 20) {
+          if (intervalId) {
+            clearInterval(intervalId)
+            intervalId = null
+          }
+        }
+      }, 100)
+    }
+
     return () => {
       document.documentElement.classList.remove('modal-open')
-      try {
-        backButton.offClick(onClose)
-        backButton.hide()
-      } catch {
-        // BackButton not supported
+      if (intervalId) {
+        clearInterval(intervalId)
+        intervalId = null
+      }
+      if (setup) {
+        try {
+          backButton.offClick(onClose)
+          backButton.hide()
+        } catch {
+          // BackButton not supported
+        }
       }
     }
   }, [onClose])
@@ -240,9 +276,9 @@ export function InitiativeDetail({
               onClick={handleVote}
               disabled={voting}
             >
-              ▲ 0
+              ▲ {initiative.votes_count ?? 0}
             </button>
-            <span className="post-detail__comment-count">💬 0</span>
+            <span className="post-detail__comment-count">💬 {comments.length}</span>
             <button type="button" onClick={handleCopyLink}>
               Ссылка
             </button>

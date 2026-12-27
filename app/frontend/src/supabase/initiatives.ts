@@ -26,6 +26,8 @@ export interface Initiative {
   platform: string
   author_name: string | null
   user_id: string | null
+  votes_count?: number
+  comments_count?: number
   created_at: string
 }
 
@@ -191,22 +193,25 @@ export async function toggleVote(
   tonWallet?: string,
 ): Promise<void> {
   // Проверяем, есть ли уже голос
-  const { data: existing } = await supabase
+  const { data: existing, error } = await supabase
     .from('initiative_votes')
     .select('id')
     .eq('initiative_id', initiativeId)
     .eq('voter_key', voterKey)
-    .single()
+    .maybeSingle()
+
+  if (error) throw error
 
   if (existing) {
     // Удаляем существующий голос (отмена)
-    await supabase
+    const { error: deleteError } = await supabase
       .from('initiative_votes')
       .delete()
       .eq('id', existing.id)
+    if (deleteError) throw deleteError
   } else {
     // Создаём новый голос
-    await supabase
+    const { error: insertError } = await supabase
       .from('initiative_votes')
       .insert({
         initiative_id: initiativeId,
@@ -214,6 +219,7 @@ export async function toggleVote(
         platform,
         ton_wallet: tonWallet || null,
       })
+    if (insertError) throw insertError
   }
 }
 
