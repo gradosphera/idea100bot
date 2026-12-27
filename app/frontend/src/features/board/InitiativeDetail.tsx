@@ -61,23 +61,17 @@ export function InitiativeDetail({
       }
     }
 
-    // Telegram BackButton инициализируется асинхронно — проверяем visible
-    // Если кнопка не видна, повторяем попытку
-    if (!backButton.visible) {
+    // Telegram BackButton инициализируется асинхронно
+    // Сначала ждём появления объекта, потом показываем
+    if (!backButton.exists) {
       intervalId = setInterval(() => {
         attempts++
-        if (backButton.visible && setupBackButton()) {
+        if (backButton.exists && setupBackButton()) {
           clearInterval(intervalId!)
           intervalId = undefined
         } else if (attempts >= maxAttempts) {
-          // Фоллбэк: пробуем принудительно
-          if (setupBackButton()) {
-            clearInterval(intervalId!)
-            intervalId = undefined
-          } else {
-            clearInterval(intervalId!)
-            intervalId = undefined
-          }
+          clearInterval(intervalId!)
+          intervalId = undefined
         }
       }, 100)
     } else {

@@ -57,21 +57,16 @@ export function PostDetail({
       }
     }
 
-    // Telegram BackButton инициализируется асинхронно — проверяем visible
-    if (!backButton.visible) {
+    // Telegram BackButton инициализируется асинхронно
+    if (!backButton.exists) {
       intervalId = setInterval(() => {
         attempts++
-        if (backButton.visible && setupBackButton()) {
+        if (backButton.exists && setupBackButton()) {
           clearInterval(intervalId!)
           intervalId = undefined
         } else if (attempts >= maxAttempts) {
-          if (setupBackButton()) {
-            clearInterval(intervalId!)
-            intervalId = undefined
-          } else {
-            clearInterval(intervalId!)
-            intervalId = undefined
-          }
+          clearInterval(intervalId!)
+          intervalId = undefined
         }
       }, 100)
     } else {

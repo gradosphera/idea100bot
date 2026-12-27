@@ -259,6 +259,13 @@ function getBackButton(): WebAppBackButton | undefined {
   return undefined
 }
 
+function getBackButtonObject(): object | undefined {
+  // Проверяем наличие самого объекта BackButton
+  if (window.Telegram?.WebApp?.BackButton) return window.Telegram.WebApp.BackButton
+  if (window.WebApp?.BackButton) return window.WebApp.BackButton
+  return undefined
+}
+
 export const backButton = {
   show(): void {
     getBackButton()?.show?.()
@@ -275,6 +282,9 @@ export const backButton = {
   get visible(): boolean {
     const btn = getBackButton()
     return btn?.visible ?? false
+  },
+  get exists(): boolean {
+    return getBackButtonObject() !== undefined
   },
 }
 
