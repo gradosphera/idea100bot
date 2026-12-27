@@ -38,3 +38,4 @@ app/frontend/public/icon-192.png
 
 # Local environment files with secrets
 app/frontend/.env
+.vercel
