@@ -1,0 +1,73 @@
+// Edge Function: download-avatar
+// Скачивает аватар по URL (Telegram/MAX) и возвращает base64.
+// Используется для обхода CORS-ограничений Telegram.
+
+Deno.serve(async (req: Request) => {
+  const corsHeaders = {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'content-type',
+  }
+
+  if (req.method === 'OPTIONS') {
+    return new Response(null, { headers: corsHeaders })
+  }
+
+  if (req.method !== 'POST') {
+    return new Response('Method not allowed', { status: 405, headers: corsHeaders })
+  }
+
+  try {
+    const { url }: { url: string } = await req.json()
+
+    if (!url) {
+      return new Response(JSON.stringify({ error: 'Missing url' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json', ...corsHeaders },
+      })
+    }
+
+    // Скачиваем изображение серверно (обход CORS)
+    const resp = await fetch(url, {
+      headers: { 'User-Agent': 'MtongaBot/1.0' },
+    })
+
+    if (!resp.ok) {
+      return new Response(JSON.stringify({ error: 'Failed to fetch avatar', status: resp.status }), {
+        status: 502,
+        headers: { 'Content-Type': 'application/json', ...corsHeaders },
+      })
+    }
+
+    const blob = await resp.blob()
+
+    // Сжимаем до 128x128 через canvas
+    const canvas = new OffscreenCanvas(128, 128)
+    const ctx = canvas.getContext('2d')
+    if (!ctx) {
+      return new Response(JSON.stringify({ error: 'Canvas context unavailable' }), {
+        status: 500,
+        headers: { 'Content-Type': 'application/json', ...corsHeaders },
+      })
+    }
+
+    const imgBuffer = await blob.arrayBuffer()
+    const img = await createImageBitmap(new Blob([imgBuffer], { type: blob.type }))
+
+    ctx.clearRect(0, 0, 128, 128)
+    ctx.drawImage(img, 0, 0, 128, 128)
+    img.close()
+
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.7)
+
+    return new Response(JSON.stringify({ base64: dataUrl }), {
+      headers: { 'Content-Type': 'application/json', ...corsHeaders },
+    })
+  } catch (error) {
+    console.error('Download avatar error:', error)
+    return new Response(JSON.stringify({ error: 'Internal server error' }), {
+      status: 500,
+      headers: { 'Content-Type': 'application/json', ...corsHeaders },
+    })
+  }
+})

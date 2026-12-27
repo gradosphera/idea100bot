@@ -244,16 +244,42 @@ export async function toggleVote(
 // Утилиты для аватаров
 // ============================================
 
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || ''
+
 /**
  * Конвертирует URL изображения в base64 data URL.
+ * Сначала пробует Edge Function (для Telegram, обход CORS),
+ * затем прямой fetch (для MAX, где CORS разрешён).
  * Используется кэш в localStorage для избежания повторных загрузок.
  */
 export async function urlToBase64(url: string, maxBytes = 50_000): Promise<string | null> {
   if (!url) return null
-  try {
-    const cached = localStorage.getItem(`avatar_b64_${url}`)
-    if (cached) return cached
 
+  const cacheKey = `avatar_b64_${url}`
+  const cached = localStorage.getItem(cacheKey)
+  if (cached) return cached
+
+  // 1. Пробуем через Edge Function (обход CORS для Telegram)
+  try {
+    const resp = await fetch(`${SUPABASE_URL}/functions/v1/download-avatar`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url }),
+      signal: AbortSignal.timeout(10000),
+    })
+    if (resp.ok) {
+      const data = await resp.json()
+      if (data.base64) {
+        localStorage.setItem(cacheKey, data.base64)
+        return data.base64
+      }
+    }
+  } catch {
+    // Edge function failed, fallback to direct fetch
+  }
+
+  // 2. Прямой fetch (для MAX и других платформ с CORS)
+  try {
     const resp = await fetch(url, { mode: 'cors' })
     if (!resp.ok) return null
     const blob = await resp.blob()
@@ -275,7 +301,7 @@ export async function urlToBase64(url: string, maxBytes = 50_000): Promise<strin
       ctx.drawImage(img, 0, 0, size, size)
       URL.revokeObjectURL(img.src)
       const compressed = canvas.toDataURL('image/jpeg', 0.7)
-      localStorage.setItem(`avatar_b64_${url}`, compressed)
+      localStorage.setItem(cacheKey, compressed)
       return compressed
     }
     const reader = new FileReader()
@@ -284,7 +310,7 @@ export async function urlToBase64(url: string, maxBytes = 50_000): Promise<strin
       reader.onerror = () => reject(reader.error)
       reader.readAsDataURL(blob)
     })
-    localStorage.setItem(`avatar_b64_${url}`, b64)
+    localStorage.setItem(cacheKey, b64)
     return b64
   } catch {
     return null
