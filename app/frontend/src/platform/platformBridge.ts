@@ -389,6 +389,39 @@ export function getThemeColor(): 'light' | 'dark' {
   return 'light'
 }
 
+/**
+ * Применяет тему из Telegram SDK к CSS переменным.
+ * Читает themeParams и устанавливает data-theme атрибут.
+ * Подписывается на themeChanged для динамического обновления.
+ */
+export function applyTelegramTheme(): void {
+  const tg = window.Telegram?.WebApp
+  if (!tg) return
+
+  const apply = () => {
+    const scheme = tg.colorScheme || 'light'
+    document.documentElement.setAttribute('data-theme', scheme)
+
+    // Применяем themeParams к CSS переменным
+    const params = tg.themeParams
+    if (!params) return
+
+    const root = document.documentElement
+    if (params.bg_color) root.style.setProperty('--tg-fallback-bg', params.bg_color)
+    if (params.text_color) root.style.setProperty('--tg-fallback-text', params.text_color)
+    if (params.hint_color) root.style.setProperty('--tg-fallback-hint', params.hint_color)
+    if (params.link_color) root.style.setProperty('--tg-fallback-link', params.link_color)
+    if (params.button_color) root.style.setProperty('--tg-fallback-accent', params.button_color)
+    if (params.secondary_bg_color) root.style.setProperty('--tg-fallback-secondary-bg', params.secondary_bg_color)
+  }
+
+  // Применяем сразу
+  apply()
+
+  // Подписываемся на изменения темы
+  tg.onEvent?.('themeChanged', apply)
+}
+
 // ---------- Инициализация ----------
 
 let _cachedPlatform: Platform | null = null

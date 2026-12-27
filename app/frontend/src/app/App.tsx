@@ -6,7 +6,7 @@ import { Main } from './Main'
 import { InitiativeDetail } from '../features/board/InitiativeDetail'
 import { InitiativeWizard } from '../features/board/InitiativeWizard'
 import { ProfilePage } from '../features/profile/ProfilePage'
-import { parseDeepLink, getStartParam } from '../platform/platformBridge'
+import { parseDeepLink, getStartParam, applyTelegramTheme } from '../platform/platformBridge'
 
 function InitiativeDetailRoute({
   miniAppURL,
@@ -41,6 +41,9 @@ export function App({ session }: { session: AuthResponse }) {
   const [showWelcome, setShowWelcome] = useState<boolean | null>(true)
 
   useEffect(() => {
+    // Применяем тему из Telegram SDK
+    applyTelegramTheme()
+
     const stored = localStorage.getItem('idea100_onboarded')
     if (stored === '1') {
       setShowWelcome(false)

@@ -1,3 +1,4 @@
+import { Avatar } from '../../components/Avatar'
 import type { Comment } from '../../supabase/types'
 
 export function CommentCard({
@@ -9,12 +10,24 @@ export function CommentCard({
   own?: boolean
   onDelete?: () => void
 }) {
+  const authorName = comment.author?.first_name || 'Пользователь'
+  const photoURL = comment.author?.photo_url ?? null
+  const username = comment.author?.username ?? null
+
   return (
     <div className="comment-card">
       <div className="comment-card__header">
-        <span className="comment-card__author">
-          {comment.author_id === 'system' ? 'Система' : 'Пользователь'}
-        </span>
+        <div className="comment-card__author-row">
+          <Avatar
+            name={authorName}
+            className="comment-card__avatar"
+            path={username ? `/avatars/${username}` : undefined}
+            photoURL={photoURL ?? undefined}
+          />
+          <span className="comment-card__author">
+            {authorName}
+          </span>
+        </div>
         <span className="comment-card__date">
           {new Intl.DateTimeFormat('ru-RU', {
             month: 'short',

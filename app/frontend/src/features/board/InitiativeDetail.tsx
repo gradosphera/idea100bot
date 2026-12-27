@@ -293,29 +293,33 @@ export function InitiativeDetail({
               <p className="post-comments__empty">Комментариев пока нет</p>
             ) : (
               <div className="post-comments__list">
-                {comments.map((comment) => (
-                  <CommentCard
-                    key={comment.id}
-                    comment={{
-                      id: comment.id,
-                      post_id: String(comment.initiative_id),
-                      author_id: comment.author_key,
-                      author: {
-                        id: comment.author_key,
-                        first_name: comment.author_name,
-                        username: null,
-                        photo_url: null,
-                      },
-                      body: comment.body,
-                      is_official: comment.is_official,
-                      created_at: comment.created_at,
-                    }}
-                    contentID={String(initiative.id)}
-                    adminModeEnabled={adminModeEnabled}
-                    own={comment.author_key === user.user_id}
-                    onDelete={() => loadInitiative()}
-                  />
-                ))}
+                {comments.map((comment) => {
+                  const isOwn = comment.author_key === user.user_id
+                  const authorFullName = comment.author_name
+                  return (
+                    <CommentCard
+                      key={comment.id}
+                      comment={{
+                        id: comment.id,
+                        post_id: String(comment.initiative_id),
+                        author_id: comment.author_key,
+                        author: {
+                          id: comment.author_key,
+                          first_name: authorFullName,
+                          username: isOwn ? user.username : null,
+                          photo_url: isOwn ? user.photo_url : null,
+                        },
+                        body: comment.body,
+                        is_official: comment.is_official,
+                        created_at: comment.created_at,
+                      }}
+                      contentID={String(initiative.id)}
+                      adminModeEnabled={adminModeEnabled}
+                      own={isOwn}
+                      onDelete={() => loadInitiative()}
+                    />
+                  )
+                })}
               </div>
             )}
           </section>
@@ -325,7 +329,7 @@ export function InitiativeDetail({
       <CommentComposer
         contentId={String(initiative.id)}
         userId={user.user_id}
-        userName={initiative.author_name || ''}
+        userName={user.first_name + (user.last_name ? ` ${user.last_name}` : '')}
         contentType="initiative"
         onSend={() => loadInitiative()}
       />
