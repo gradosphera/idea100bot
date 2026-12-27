@@ -104,11 +104,15 @@ export function InitiativeDetail({
     const current = initiativeRef.current
     if (!current || voting) return
     setVoting(true)
+    console.log('[InitiativeDetail] handleVote:', { initiativeId: current.id, user_id: user.user_id })
     try {
       await toggleVote(current.id, user.user_id, 'telegram')
+      console.log('[InitiativeDetail] vote toggled, reloading...')
       await loadInitiative()
+      console.log('[InitiativeDetail] reloaded')
       haptic.notification('success')
-    } catch {
+    } catch (err) {
+      console.error('[InitiativeDetail] vote error:', err)
       haptic.notification('error')
     } finally {
       setVoting(false)

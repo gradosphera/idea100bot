@@ -192,15 +192,23 @@ export async function toggleVote(
   platform: Platform,
   tonWallet?: string,
 ): Promise<void> {
-  // Проверяем, есть ли уже голос
-  const { data: existing, error } = await supabase
+  console.log('[toggleVote] checking existing vote:', { initiativeId, voterKey })
+
+  // Проверяем, есть ли уже голос — используем .select().filter() вместо .single()
+  // т.к. maybeSingle может не работать через прокси
+  const { data: existingArr, error } = await supabase
     .from('initiative_votes')
     .select('id')
     .eq('initiative_id', initiativeId)
     .eq('voter_key', voterKey)
-    .maybeSingle()
 
-  if (error) throw error
+  if (error) {
+    console.error('[toggleVote] query error:', error)
+    throw error
+  }
+
+  const existing = existingArr && existingArr.length > 0 ? existingArr[0] : null
+  console.log('[toggleVote] existing vote:', existing)
 
   if (existing) {
     // Удаляем существующий голос (отмена)
@@ -208,7 +216,11 @@ export async function toggleVote(
       .from('initiative_votes')
       .delete()
       .eq('id', existing.id)
-    if (deleteError) throw deleteError
+    if (deleteError) {
+      console.error('[toggleVote] delete error:', deleteError)
+      throw deleteError
+    }
+    console.log('[toggleVote] vote removed')
   } else {
     // Создаём новый голос
     const { error: insertError } = await supabase
@@ -219,7 +231,11 @@ export async function toggleVote(
         platform,
         ton_wallet: tonWallet || null,
       })
-    if (insertError) throw insertError
+    if (insertError) {
+      console.error('[toggleVote] insert error:', insertError)
+      throw insertError
+    }
+    console.log('[toggleVote] vote created')
   }
 }
 

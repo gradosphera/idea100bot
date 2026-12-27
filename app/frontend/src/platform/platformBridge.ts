@@ -288,7 +288,13 @@ export const haptic = {
   },
   notification(type: 'success' | 'error' | 'warning'): void {
     const platform = getPlatform()
-    const hf = platform === 'max' ? window.WebApp?.HapticFeedback : platform === 'telegram' ? window.Telegram?.WebApp?.HapticFeedback : undefined
+    // MAX SDK не поддерживает notificationOccurred — используем impactOccurred
+    if (platform === 'max') {
+      const style = type === 'success' ? 'light' : 'medium'
+      haptic.impact(style)
+      return
+    }
+    const hf = platform === 'telegram' ? window.Telegram?.WebApp?.HapticFeedback : undefined
     if (!hf) return
     try {
       ;(hf as HapticStyle).notificationOccurred?.(type)
