@@ -44,6 +44,7 @@ export const TelegramIcon = memo(function TelegramIcon({
     <span
       className={className}
       dangerouslySetInnerHTML={{ __html: svg }}
+      style={{ display: 'inline-flex', alignItems: 'center' }}
     />
   )
 })

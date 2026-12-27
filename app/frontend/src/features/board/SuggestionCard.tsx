@@ -28,10 +28,9 @@ export const SuggestionCard = memo(function SuggestionCard({
     ? initiative.author_name.split(' ').map((n) => n[0]?.toUpperCase() || '').join('')
     : ''
 
-  // Count upvotes from votes (approximate from initiative data)
-  // The Initiative type doesn't have upvotes field yet, so we show 0
-  const upvotes = 0
-  const comments = 0
+  // Use real counts from database (updated via triggers)
+  const upvotes = initiative.votes_count ?? 0
+  const comments = initiative.comments_count ?? 0
 
   // Truncate title to 2 lines
   const titleText = initiative.title

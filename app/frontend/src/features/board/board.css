@@ -298,6 +298,7 @@
   font-size: 15px;
   font-weight: 600;
   line-height: 1.3;
+  color: var(--tg-fallback-text);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -357,9 +358,17 @@
   gap: 3px;
 }
 
+.suggestion-card__stat span[role="img"] {
+  display: inline-block;
+  line-height: 0;
+}
+
 .suggestion-card__stat svg {
   width: 14px;
   height: 14px;
+  flex-shrink: 0;
+  color: var(--tg-fallback-hint);
+  display: block;
 }
 
 .board-state {
