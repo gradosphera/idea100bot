@@ -52,13 +52,12 @@ export function Main({
       icon: (
         <Avatar
           name={user.first_name}
-          photoURL={user.photo_url ?? undefined}
-          path={user.username ? `/avatars/${user.username}` : undefined}
+          photoBase64={user.photo_base64 ?? undefined}
           className="bottomnav__avatar"
         />
       ),
     }),
-    [user.first_name, user.photo_url, user.username],
+    [user.first_name, user.photo_base64],
   )
 
   return (

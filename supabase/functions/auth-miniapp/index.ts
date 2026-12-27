@@ -10,6 +10,36 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   })
 }
 
+/**
+ * Скачивает аватар через download-avatar Edge Function и возвращает base64.
+ */
+async function fetchAvatarBase64(photoUrl: string, supabaseUrl: string, supabaseKey: string): Promise<string | null> {
+  if (!photoUrl) return null
+  try {
+    const resp = await withTimeout(
+      fetch(`${supabaseUrl}/functions/v1/download-avatar`, {
+        method: 'POST',
+        headers: {
+          'apikey': supabaseKey,
+          'Authorization': `Bearer ${supabaseKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ url: photoUrl }),
+      }),
+      FETCH_TIMEOUT_MS
+    )
+    if (!resp.ok) {
+      console.warn('[auth] download-avatar failed:', resp.status)
+      return null
+    }
+    const data = await resp.json()
+    return data.base64 || null
+  } catch (err) {
+    console.warn('[auth] download-avatar error:', err instanceof Error ? err.message : String(err))
+    return null
+  }
+}
+
 Deno.serve(async (req: Request) => {
   const corsHeaders = {
     'Access-Control-Allow-Origin': '*',
@@ -66,6 +96,14 @@ Deno.serve(async (req: Request) => {
     const userPhotoUrl = userObj?.photo_url || params.get('photo_url') || ''
     const startParam = params.get('start_param') || undefined
 
+    // Скачиваем аватар как base64 (обход CORS Telegram)
+    const userPhotoBase64 = await fetchAvatarBase64(userPhotoUrl, supabaseUrl, supabaseKey)
+    if (userPhotoBase64) {
+      console.log('[auth] avatar downloaded, length:', userPhotoBase64.length)
+    } else {
+      console.log('[auth] no avatar base64, url:', userPhotoUrl || '(none)')
+    }
+
     // === Записываем/обновляем пользователя в Supabase ===
     const supabaseUrl = Deno.env.get('DB_URL') || ''
     const supabaseKey = Deno.env.get('DB_KEY') || ''
@@ -115,6 +153,7 @@ Deno.serve(async (req: Request) => {
                 first_name: userFirstName || null,
                 last_name: userLastName || null,
                 photo_url: userPhotoUrl || null,
+                photo_base64: userPhotoBase64 || null,
               }),
             }
           ),
@@ -140,14 +179,15 @@ Deno.serve(async (req: Request) => {
             'Content-Type': 'application/json',
             'Prefer': 'return=representation',
           },
-          body: JSON.stringify({
-            platform,
-            external_id: userId,
-            username: userUsername || null,
-            first_name: userFirstName || null,
-            last_name: userLastName || null,
-            photo_url: userPhotoUrl || null,
-          }),
+      body: JSON.stringify({
+        platform,
+        external_id: userId,
+        username: userUsername || null,
+        first_name: userFirstName || null,
+        last_name: userLastName || null,
+        photo_url: userPhotoUrl || null,
+        photo_base64: userPhotoBase64 || null,
+      }),
         }),
         FETCH_TIMEOUT_MS
       )
@@ -173,6 +213,7 @@ Deno.serve(async (req: Request) => {
       first_name: user.first_name || userFirstName || null,
       last_name: user.last_name || userLastName || null,
       photo_url: user.photo_url || userPhotoUrl || null,
+      photo_base64: user.photo_base64 || userPhotoBase64 || null,
       is_admin: user.role === 'admin',
       start_param: startParam,
       mini_app_url: Deno.env.get('MINI_APP_URL') || '',
