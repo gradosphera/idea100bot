@@ -53,11 +53,12 @@ export function Main({
         <Avatar
           name={user.first_name}
           photoURL={user.photo_url ?? undefined}
+          path={user.username ? `/avatars/${user.username}` : undefined}
           className="bottomnav__avatar"
         />
       ),
     }),
-    [user.first_name, user.photo_url],
+    [user.first_name, user.photo_url, user.username],
   )
 
   return (

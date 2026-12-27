@@ -30,6 +30,7 @@ export function ProfilePage({
         <Avatar
           name={user.first_name}
           photoURL={user.photo_url ?? undefined}
+          path={user.username ? `/avatars/${user.username}` : undefined}
           className="profile-avatar"
         />
         <Typography.Title className="profile__name">{fullName}</Typography.Title>
