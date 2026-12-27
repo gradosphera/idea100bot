@@ -166,8 +166,9 @@ export function PostDetail({
       </div>
 
       <CommentComposer
-        postId={post.id}
+        contentId={post.id}
         userId={user.user_id}
+        contentType="post"
         onSend={() => loadPost()}
       />
     </div>

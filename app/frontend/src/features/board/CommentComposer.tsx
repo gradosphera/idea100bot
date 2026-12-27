@@ -1,16 +1,26 @@
 import { useState, useRef } from 'react'
-import { createComment } from '../../supabase/content'
 import { haptic } from '../../platform/platformBridge'
 
-export function CommentComposer({
-  postId,
-  userId,
-  onSend,
-}: {
-  postId: string
+export interface CommentComposerProps {
+  /** Уникальный ID контента (post_id или initiative_id) */
+  contentId: string
+  /** Ключ пользователя */
   userId: string
+  /** Имя пользователя для комментария */
+  userName?: string
+  /** Тип контента: 'post' или 'initiative' */
+  contentType: 'post' | 'initiative'
+  /** Callback при успешной отправке */
   onSend: () => void
-}) {
+}
+
+export function CommentComposer({
+  contentId,
+  userId,
+  userName = '',
+  contentType,
+  onSend,
+}: CommentComposerProps) {
   const [body, setBody] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -21,7 +31,13 @@ export function CommentComposer({
     setLoading(true)
     setError('')
     try {
-      await createComment(postId, userId, body.trim())
+      if (contentType === 'initiative') {
+        const { addComment } = await import('../../supabase/initiatives')
+        await addComment(Number(contentId), userId, userName, body.trim(), 'telegram', false)
+      } else {
+        const { createComment } = await import('../../supabase/content')
+        await createComment(contentId, userId, body.trim(), false)
+      }
       setBody('')
       haptic.notification('success')
       onSend()

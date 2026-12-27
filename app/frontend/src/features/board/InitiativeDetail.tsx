@@ -291,8 +291,10 @@ export function InitiativeDetail({
       </div>
 
       <CommentComposer
-        postId={String(initiative.id)}
+        contentId={String(initiative.id)}
         userId={user.user_id}
+        userName={initiative.author_name || ''}
+        contentType="initiative"
         onSend={() => loadInitiative()}
       />
     </div>
