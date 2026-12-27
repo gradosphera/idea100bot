@@ -14,12 +14,16 @@ async function proxyFetch(input: string | URL | Request, options: RequestInit = 
   const parsed = input instanceof Request ? new URL(input.url) : new URL(input)
   const method = input instanceof Request ? input.method : (options.method || 'GET')
 
+  console.log('[proxyFetch]', method, parsed.toString())
+
   // Extract table name from path: /rest/v1/tableName
   const pathParts = parsed.pathname.split('/')
   const tableIndex = pathParts.indexOf('rest') + 1
   const rawTable = tableIndex > 0 ? pathParts[tableIndex + 1] : ''
   // Remove query params from table name (e.g., "initiatives?id=eq.1" -> "initiatives")
   const table = rawTable ? rawTable.split('?')[0] : ''
+
+  console.log('[proxyFetch] Table:', table)
 
   if (!table) {
     return fetch(input, options)
@@ -62,6 +66,8 @@ async function proxyFetch(input: string | URL | Request, options: RequestInit = 
     body: input instanceof Request ? await input.text() : options.body,
   })
 
+  console.log('[proxyFetch] Proxying to:', fullProxyUrl)
+
   // 10 second timeout
   const controller = new AbortController()
   const timeoutId = setTimeout(() => controller.abort(), 10000)
@@ -69,13 +75,16 @@ async function proxyFetch(input: string | URL | Request, options: RequestInit = 
   try {
     const response = await fetch(proxyRequest, { signal: controller.signal })
     clearTimeout(timeoutId)
-    return new Response(await response.text(), {
+    const text = await response.text()
+    console.log('[proxyFetch] Response:', response.status, text.substring(0, 200))
+    return new Response(text, {
       status: response.status,
       statusText: response.statusText,
       headers: response.headers,
     })
   } catch (err: any) {
     clearTimeout(timeoutId)
+    console.error('[proxyFetch] Error:', err?.message || err)
     throw new Error(`Network error: ${err?.message || 'Request failed'}`)
   }
 }
