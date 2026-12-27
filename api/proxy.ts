@@ -70,7 +70,7 @@ export default {
       headers.set('Content-Type', 'application/json')
 
       // Forward all relevant headers from the original request
-      const forwardedHeaders = ['Prefer', 'Range', 'If-None-Match', 'accept-profile']
+      const forwardedHeaders = ['Prefer', 'Range', 'If-None-Match', 'accept-profile', 'x-supabase-api-version']
       for (const h of forwardedHeaders) {
         const val = request.headers.get(h)
         if (val) {
@@ -106,7 +106,19 @@ export default {
       responseHeaders.set('access-control-allow-origin', '*')
       responseHeaders.set('access-control-expose-headers', 'content-range')
 
-      const data = await response.text()
+      let data = await response.text()
+
+      // When Supabase client uses .single(), it sends x-supabase-api-version: rpc-query
+      // The REST API may still return an array; unwrap to single object for client compatibility
+      const apiVersion = request.headers.get('x-supabase-api-version')
+      if (method === 'GET' && apiVersion === 'rpc-query') {
+        try {
+          const parsed = JSON.parse(data)
+          if (Array.isArray(parsed) && parsed.length === 1) {
+            data = JSON.stringify(parsed[0])
+          }
+        } catch { /* not JSON, leave as-is */ }
+      }
 
       return new Response(data, {
         status: response.status,

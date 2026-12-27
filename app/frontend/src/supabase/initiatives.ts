@@ -118,14 +118,15 @@ export async function listInitiatives(
 // ============================================
 
 export async function getInitiative(id: number): Promise<InitiativeDetail> {
-  const { data: initiative, error: initError } = await supabase
+  // Use .select().eq() without .single() — proxy may return array
+  const { data: initArr, error: initError } = await supabase
     .from('initiatives')
     .select('*')
     .eq('id', id)
-    .single()
 
   if (initError) throw initError
 
+  const initiative = (initArr || [])[0]
   if (!initiative) {
     throw new Error('Инициатива не найдена')
   }
