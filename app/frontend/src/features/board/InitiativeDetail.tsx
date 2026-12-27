@@ -335,7 +335,7 @@ export function InitiativeDetail({
         contentId={String(initiative.id)}
         userId={user.user_id}
         userName={user.first_name + (user.last_name ? ` ${user.last_name}` : '')}
-        userPhotoBase64={user.photo_base64}
+        userPhotoUrl={user.photo_url}
         platform={user.platform}
         contentType="initiative"
         onSend={() => loadInitiative()}

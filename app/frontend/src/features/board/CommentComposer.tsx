@@ -2,19 +2,13 @@ import { useState, useRef } from 'react'
 import { haptic } from '../../platform/platformBridge'
 
 export interface CommentComposerProps {
-  /** Уникальный ID контента (post_id или initiative_id) */
   contentId: string
-  /** Ключ пользователя */
   userId: string
-  /** Имя пользователя для комментария */
   userName?: string
-  /** Base64 аватар пользователя (уже готовый, не требуется скачивание) */
-  userPhotoBase64?: string | null
-  /** Тип контента: 'post' или 'initiative' */
+  /** URL аватара пользователя (скачивается при отправке) */
+  userPhotoUrl?: string | null
   contentType: 'post' | 'initiative'
-  /** Платформа пользователя: 'telegram' | 'max' */
   platform: 'telegram' | 'max'
-  /** Callback при успешной отправке */
   onSend: () => void
 }
 
@@ -22,7 +16,7 @@ export function CommentComposer({
   contentId,
   userId,
   userName = '',
-  userPhotoBase64 = null,
+  userPhotoUrl = null,
   contentType,
   platform = 'telegram',
   onSend,
@@ -37,19 +31,21 @@ export function CommentComposer({
     setLoading(true)
     setError('')
 
-    console.log('[CommentComposer] submit:', {
-      contentType,
-      hasPhotoBase64: !!userPhotoBase64,
-      userName,
-      contentId,
-    })
-
     try {
       if (contentType === 'initiative') {
-        const { addComment } = await import('../../supabase/initiatives')
+        const { addComment, urlToBase64 } = await import('../../supabase/initiatives')
 
-        console.log('[CommentComposer] calling addComment with photoBase64:', userPhotoBase64 ? 'present' : 'NULL')
-        await addComment(Number(contentId), userId, userName, body.trim(), platform, userPhotoBase64, false)
+        // Скачиваем реальное фото из Telegram
+        let photoBase64: string | null = null
+        if (userPhotoUrl) {
+          try {
+            photoBase64 = await urlToBase64(userPhotoUrl)
+          } catch {
+            // Ignore download errors — comment will still be saved
+          }
+        }
+
+        await addComment(Number(contentId), userId, userName, body.trim(), platform, photoBase64, false)
       } else {
         const { createComment } = await import('../../supabase/content')
         await createComment(contentId, userId, body.trim(), false)
@@ -58,7 +54,6 @@ export function CommentComposer({
       haptic.notification('success')
       onSend()
     } catch (err) {
-      console.error('[CommentComposer] submit error:', err)
       setError(err instanceof Error ? err.message : 'Ошибка отправки')
       haptic.notification('error')
     } finally {

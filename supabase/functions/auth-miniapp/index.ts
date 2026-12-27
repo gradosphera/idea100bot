@@ -260,6 +260,7 @@ Deno.serve(async (req: Request) => {
       username: user.username || userUsername || null,
       first_name: user.first_name || userFirstName || null,
       last_name: user.last_name || userLastName || null,
+      photo_url: userPhotoUrl || null,
       photo_base64: user.photo_base64 || userPhotoBase64,
       is_admin: user.role === 'admin',
       start_param: startParam,
