@@ -892,6 +892,11 @@
   border-radius: 12px;
   font-size: 12px;
   font-weight: 500;
+  color: var(--tg-fallback-text);
+}
+
+.post-detail__status--approved {
+  color: #2e7d32;
 }
 
 .post-detail__section {
@@ -934,18 +939,24 @@
   align-items: center;
   gap: 4px;
   padding: 8px 16px;
-  border: 1px solid var(--tg-fallback-separator);
+  border: none;
   border-radius: 8px;
-  background: transparent;
+  background: #0098ea;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  color: #0098ea;
+  color: #fff;
+  transition: background 0.15s;
+}
+
+.post-detail__vote-btn:hover:not(:disabled) {
+  background: #007ec9;
 }
 
 .post-detail__vote-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+  background: #ccc;
 }
 
 .post-detail__comment-count {
