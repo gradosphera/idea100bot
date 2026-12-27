@@ -1,6 +1,6 @@
 // Edge Function: auth-miniapp
-// Авторизация через Telegram WebApp initData (доверяем initDataUnsafe от SDK)
-// Аватары сохраняются как base64 (не ссылки)
+// Авторизация через Telegram WebApp initData
+// Аватары сохраняются как base64 (JPEG из фото или SVG с инициалами)
 
 const FETCH_TIMEOUT_MS = 8000
 
@@ -13,7 +13,6 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 
 /**
  * Скачивает аватар по URL и конвертирует в base64 (JPEG 128x128).
- * Работает напрямую — Edge Functions не имеют CORS-ограничений.
  */
 async function fetchAvatarBase64(photoUrl: string): Promise<string | null> {
   if (!photoUrl) return null
@@ -54,12 +53,39 @@ async function fetchAvatarBase64(photoUrl: string): Promise<string | null> {
     img.close()
 
     const dataUrl = canvas.toDataURL('image/jpeg', 0.7)
-    console.log('[avatar] base64 length:', dataUrl.length)
+    console.log('[avatar] JPEG base64 length:', dataUrl.length)
     return dataUrl
   } catch (err) {
     console.warn('[avatar] error:', err instanceof Error ? err.message : String(err))
     return null
   }
+}
+
+/**
+ * Генерирует SVG-аватар с инициалами и возвращает как base64.
+ * Цвет фона зависит от имени пользователя (детерминированный).
+ */
+function generateInitialsAvatar(name: string): string {
+  // Детерминированный цвет из имени
+  let hash = 0
+  for (let i = 0; i < name.length; i++) {
+    hash = name.charCodeAt(i) + ((hash << 5) - hash)
+  }
+  const hue = Math.abs(hash) % 360
+  const bg = `hsl(${hue}, 65%, 55%)`
+  const fg = `hsl(${hue}, 65%, 95%)`
+
+  const initial = (name.trim().charAt(0) || '?').toUpperCase()
+  const svg = `
+    <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+      <rect width="128" height="128" fill="${bg}" rx="64"/>
+      <text x="64" y="80" text-anchor="middle" font-family="system-ui,sans-serif" font-size="56" font-weight="700" fill="${fg}">${initial}</text>
+    </svg>`
+
+  const encoder = new TextEncoder()
+  const svgBytes = encoder.encode(svg)
+  const b64 = btoa(String.fromCharCode(...svgBytes))
+  return `data:image/svg+xml;base64,${b64}`
 }
 
 Deno.serve(async (req: Request) => {
@@ -125,11 +151,17 @@ Deno.serve(async (req: Request) => {
     }
 
     // === Скачиваем аватар как base64 ===
-    const userPhotoBase64 = await fetchAvatarBase64(userPhotoUrl)
-    if (userPhotoBase64) {
-      console.log('[auth] avatar saved, length:', userPhotoBase64.length)
+    let userPhotoBase64: string | null = null
+    if (userPhotoUrl) {
+      userPhotoBase64 = await fetchAvatarBase64(userPhotoUrl)
+    }
+
+    // Если реального фото нет — генерируем аватар с инициалами
+    if (!userPhotoBase64) {
+      userPhotoBase64 = generateInitialsAvatar(userFirstName || 'U')
+      console.log('[auth] generated initials avatar, length:', userPhotoBase64.length)
     } else {
-      console.log('[auth] no avatar (URL:', userPhotoUrl || '(none)', ')')
+      console.log('[auth] downloaded avatar, length:', userPhotoBase64.length)
     }
 
     // === Записываем/обновляем пользователя в Supabase ===
@@ -170,7 +202,7 @@ Deno.serve(async (req: Request) => {
                 username: userUsername || null,
                 first_name: userFirstName || null,
                 last_name: userLastName || null,
-                photo_base64: userPhotoBase64 || null,
+                photo_base64: userPhotoBase64,
               }),
             }
           ),
@@ -202,7 +234,7 @@ Deno.serve(async (req: Request) => {
             username: userUsername || null,
             first_name: userFirstName || null,
             last_name: userLastName || null,
-            photo_base64: userPhotoBase64 || null,
+            photo_base64: userPhotoBase64,
           }),
         }),
         FETCH_TIMEOUT_MS
@@ -228,7 +260,7 @@ Deno.serve(async (req: Request) => {
       username: user.username || userUsername || null,
       first_name: user.first_name || userFirstName || null,
       last_name: user.last_name || userLastName || null,
-      photo_base64: user.photo_base64 || userPhotoBase64 || null,
+      photo_base64: user.photo_base64 || userPhotoBase64,
       is_admin: user.role === 'admin',
       start_param: startParam,
       mini_app_url: Deno.env.get('MINI_APP_URL') || '',
