@@ -1,6 +1,7 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { AuthResponse } from '../supabase/types'
 import { Avatar } from '../components/Avatar'
+import { BottomNav, type NavItem } from '../components/BottomNav'
 import { BoardWithDetail } from '../features/board/Board'
 import { InitiativeWizard } from '../features/board/InitiativeWizard'
 import { ProfilePage } from '../features/profile/ProfilePage'
@@ -40,6 +41,25 @@ export function Main({
     haptic.notification('success')
   }, [])
 
+  const tabs = useMemo<NavItem[]>(
+    () => [{ id: 'board', label: 'MTONGA' }],
+    [],
+  )
+  const profile = useMemo<NavItem>(
+    () => ({
+      id: 'profile',
+      label: 'Профиль',
+      icon: (
+        <Avatar
+          name={user.first_name}
+          photoURL={user.photo_url ?? undefined}
+          className="bottomnav__avatar"
+        />
+      ),
+    }),
+    [user.first_name, user.photo_url],
+  )
+
   return (
     <div className="app-shell">
       <div className="screen" hidden={tab !== 'board'}>
@@ -74,32 +94,16 @@ export function Main({
         </section>
       </div>
 
-      <nav className="bottomnav" aria-label="Главная навигация">
-        <div className="bottomnav__pill">
-          <button
-            className={`bottomnav__tab ${tab === 'board' ? 'bottomnav__tab--active' : ''}`}
-            onClick={() => setTab('board')}
-            type="button"
-          >
-            <span className="bottomnav__label">MTONGA</span>
-          </button>
-          <button
-            className={`bottomnav__tab bottomnav__tab--profile ${tab === 'profile' ? 'bottomnav__tab--active' : ''}`}
-            onClick={() => {
-              haptic.selection()
-              setTab('profile')
-            }}
-            type="button"
-            aria-label="Профиль"
-          >
-            <Avatar
-              name={user.first_name}
-              photoURL={user.photo_url ?? undefined}
-              className="bottomnav__avatar"
-            />
-          </button>
-        </div>
-      </nav>
+      <BottomNav
+        tabs={tabs}
+        profile={profile}
+        active={tab}
+        onSelect={(id) => {
+          if (id === 'profile') experimentalFeatures.registerProfileTap()
+          else experimentalFeatures.resetProfileTaps()
+          setTab(id as TabId)
+        }}
+      />
     </div>
   )
 }

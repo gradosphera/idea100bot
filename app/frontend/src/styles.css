@@ -1,6 +1,7 @@
 @import "@maxhub/max-ui/dist/styles.css";
 @import "./styles/tokens.css";
 @import "./styles/base.css";
+@import "./styles/shell.css";
 @import "./features/board/board.css";
 @import "./features/profile/ProfilePage.css";
 @import "./styles/onboarding.css";
