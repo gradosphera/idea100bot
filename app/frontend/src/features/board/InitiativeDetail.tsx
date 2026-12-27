@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { getInitiative, toggleVote, type Initiative, type InitiativeComment } from '../../supabase/initiatives'
 import type { AuthResponse } from '../../supabase/types'
 import { haptic, backButton, sharePost } from '../../platform/platformBridge'
@@ -24,6 +24,7 @@ export function InitiativeDetail({
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [voting, setVoting] = useState(false)
+  const initiativeRef = useRef<Initiative | null>(null)
 
   const loadInitiative = useCallback(async () => {
     try {
@@ -31,6 +32,7 @@ export function InitiativeDetail({
       setError(null)
       const result = await getInitiative(initiativeId)
       setInitiative(result.initiative)
+      initiativeRef.current = result.initiative
       setComments(result.comments)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Ошибка загрузки')
@@ -63,10 +65,11 @@ export function InitiativeDetail({
   }, [onClose])
 
   const handleVote = useCallback(async () => {
-    if (!initiative || voting) return
+    const current = initiativeRef.current
+    if (!current || voting) return
     setVoting(true)
     try {
-      await toggleVote(initiative.id, user.user_id, 'telegram')
+      await toggleVote(current.id, user.user_id, 'telegram')
       await loadInitiative()
       haptic.notification('success')
     } catch {
@@ -74,7 +77,7 @@ export function InitiativeDetail({
     } finally {
       setVoting(false)
     }
-  }, [initiative, user.user_id, voting, loadInitiative])
+  }, [user.user_id, voting, loadInitiative])
 
   const handleShare = useCallback(() => {
     if (!initiative) return
