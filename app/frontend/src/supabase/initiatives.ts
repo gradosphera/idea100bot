@@ -244,13 +244,11 @@ export async function toggleVote(
 // Утилиты для аватаров
 // ============================================
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || ''
-const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || ''
+const AVATAR_PROXY_URL = import.meta.env.VITE_AVATAR_PROXY_URL || ''
 
 /**
  * Конвертирует URL изображения в base64 data URL.
- * Сначала пробует Edge Function (для Telegram, обход CORS),
- * затем прямой fetch (для MAX, где CORS разрешён).
+ * Использует Cloudflare Workers proxy для обхода CORS Telegram.
  * Используется кэш в localStorage для избежания повторных загрузок.
  */
 export async function urlToBase64(url: string, maxBytes = 50_000): Promise<string | null> {
@@ -266,32 +264,34 @@ export async function urlToBase64(url: string, maxBytes = 50_000): Promise<strin
     console.log('[urlToBase64] cache hit, length:', cached.length)
     return cached
   }
-  console.log('[urlToBase64] cache miss, trying Edge Function...')
+  console.log('[urlToBase64] cache miss, trying proxy...')
 
-  // 1. Пробуем через Edge Function (обход CORS для Telegram)
-  try {
-    const endpoint = `${SUPABASE_URL}/functions/v1/download-avatar`
-    console.log('[urlToBase64] fetching:', endpoint)
-    const resp = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url, token: SUPABASE_ANON_KEY }),
-      signal: AbortSignal.timeout(10000),
-    })
-    console.log('[urlToBase64] Edge Function response status:', resp.status)
-    if (resp.ok) {
-      const data = await resp.json()
-      console.log('[urlToBase64] Edge Function data:', { hasBase64: !!data.base64, length: data.base64?.length })
-      if (data.base64) {
-        localStorage.setItem(cacheKey, data.base64)
-        return data.base64
+  // 1. Пробуем через Cloudflare Workers proxy (обход CORS)
+  if (AVATAR_PROXY_URL) {
+    try {
+      const resp = await fetch(AVATAR_PROXY_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ imageUrl: url }),
+        signal: AbortSignal.timeout(10000),
+      })
+      console.log('[urlToBase64] proxy response status:', resp.status)
+      if (resp.ok) {
+        const data = await resp.json()
+        console.log('[urlToBase64] proxy data:', { hasBase64: !!data.base64, length: data.base64?.length })
+        if (data.base64) {
+          localStorage.setItem(cacheKey, data.base64)
+          return data.base64
+        }
+      } else {
+        const errText = await resp.text()
+        console.warn('[urlToBase64] proxy error:', errText)
       }
-    } else {
-      const errText = await resp.text()
-      console.warn('[urlToBase64] Edge Function error:', errText)
+    } catch (proxyErr: any) {
+      console.warn('[urlToBase64] proxy failed:', proxyErr.message)
     }
-  } catch (edgeErr: any) {
-    console.warn('[urlToBase64] Edge Function failed:', edgeErr.message)
+  } else {
+    console.warn('[urlToBase64] no AVATAR_PROXY_URL configured')
   }
 
   // 2. Прямой fetch (для MAX и других платформ с CORS)

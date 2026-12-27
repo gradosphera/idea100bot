@@ -26,6 +26,63 @@ export default {
     const url = new URL(request.url)
     const tableParam = url.searchParams.get('table')
 
+    // Avatar download endpoint: /api/avatar?url=<telegram_url>
+    if (url.pathname === '/api/avatar' && request.method === 'POST') {
+      try {
+        const { imageUrl }: { imageUrl: string } = await request.json()
+        if (!imageUrl) {
+          return new Response(JSON.stringify({ error: 'Missing imageUrl' }), {
+            status: 400,
+            headers: { 'Content-Type': 'application/json', 'access-control-allow-origin': '*' },
+          })
+        }
+
+        // Fetch image server-side (no CORS issues)
+        const resp = await fetch(imageUrl, {
+          headers: { 'User-Agent': 'MtongaBot/1.0' },
+        })
+
+        if (!resp.ok) {
+          return new Response(JSON.stringify({ error: 'Failed to fetch image', status: resp.status }), {
+            status: 502,
+            headers: { 'Content-Type': 'application/json', 'access-control-allow-origin': '*' },
+          })
+        }
+
+        const blob = await resp.blob()
+
+        // Compress to 128x128 JPEG via canvas
+        const canvas = new OffscreenCanvas(128, 128)
+        const ctx = canvas.getContext('2d')
+        if (!ctx) {
+          return new Response(JSON.stringify({ error: 'Canvas unavailable' }), {
+            status: 500,
+            headers: { 'Content-Type': 'application/json', 'access-control-allow-origin': '*' },
+          })
+        }
+
+        const imgBuffer = await blob.arrayBuffer()
+        const img = await createImageBitmap(new Blob([imgBuffer], { type: blob.type }))
+        ctx.clearRect(0, 0, 128, 128)
+        ctx.drawImage(img, 0, 0, 128, 128)
+        img.close()
+
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.7)
+
+        return new Response(JSON.stringify({ base64: dataUrl }), {
+          headers: {
+            'Content-Type': 'application/json',
+            'access-control-allow-origin': '*',
+          },
+        })
+      } catch (error) {
+        return new Response(JSON.stringify({ error: 'Internal error', detail: String(error) }), {
+          status: 500,
+          headers: { 'Content-Type': 'application/json', 'access-control-allow-origin': '*' },
+        })
+      }
+    }
+
     if (!tableParam) {
       return new Response(
         JSON.stringify({ error: 'Missing table parameter' }),
