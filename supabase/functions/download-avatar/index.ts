@@ -19,6 +19,7 @@ Deno.serve(async (req: Request) => {
 
   try {
     const { url }: { url: string } = await req.json()
+    console.log('[download-avatar] received URL:', url)
 
     if (!url) {
       return new Response(JSON.stringify({ error: 'Missing url' }), {
@@ -28,11 +29,15 @@ Deno.serve(async (req: Request) => {
     }
 
     // Скачиваем изображение серверно (обход CORS)
+    console.log('[download-avatar] fetching image...')
     const resp = await fetch(url, {
       headers: { 'User-Agent': 'MtongaBot/1.0' },
     })
+    console.log('[download-avatar] fetch status:', resp.status)
 
     if (!resp.ok) {
+      const errText = await resp.text()
+      console.error('[download-avatar] fetch failed:', errText)
       return new Response(JSON.stringify({ error: 'Failed to fetch avatar', status: resp.status }), {
         status: 502,
         headers: { 'Content-Type': 'application/json', ...corsHeaders },
@@ -40,6 +45,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const blob = await resp.blob()
+    console.log('[download-avatar] blob size:', blob.size, 'type:', blob.type)
 
     // Сжимаем до 128x128 через canvas
     const canvas = new OffscreenCanvas(128, 128)
@@ -59,13 +65,14 @@ Deno.serve(async (req: Request) => {
     img.close()
 
     const dataUrl = canvas.toDataURL('image/jpeg', 0.7)
+    console.log('[download-avatar] base64 length:', dataUrl.length)
 
     return new Response(JSON.stringify({ base64: dataUrl }), {
       headers: { 'Content-Type': 'application/json', ...corsHeaders },
     })
   } catch (error) {
-    console.error('Download avatar error:', error)
-    return new Response(JSON.stringify({ error: 'Internal server error' }), {
+    console.error('[download-avatar] error:', error)
+    return new Response(JSON.stringify({ error: 'Internal server error', detail: String(error) }), {
       status: 500,
       headers: { 'Content-Type': 'application/json', ...corsHeaders },
     })

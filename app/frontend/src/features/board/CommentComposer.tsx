@@ -33,11 +33,32 @@ export function CommentComposer({
     if (!body.trim() || loading) return
     setLoading(true)
     setError('')
+
+    console.log('[CommentComposer] submit:', {
+      contentType,
+      userPhotoUrl,
+      userName,
+      contentId,
+    })
+
     try {
       if (contentType === 'initiative') {
         const { addComment, urlToBase64 } = await import('../../supabase/initiatives')
-        // Скачиваем аватар прямо перед отправкой
-        const photoBase64 = userPhotoUrl ? await urlToBase64(userPhotoUrl) : null
+
+        let photoBase64: string | null = null
+        if (userPhotoUrl) {
+          console.log('[CommentComposer] downloading avatar:', userPhotoUrl)
+          try {
+            photoBase64 = await urlToBase64(userPhotoUrl)
+            console.log('[CommentComposer] avatar result:', photoBase64 ? `OK (${photoBase64.length} chars)` : 'NULL')
+          } catch (downloadErr) {
+            console.error('[CommentComposer] avatar download error:', downloadErr)
+          }
+        } else {
+          console.warn('[CommentComposer] no userPhotoUrl provided')
+        }
+
+        console.log('[CommentComposer] calling addComment with photoBase64:', photoBase64 ? 'present' : 'NULL')
         await addComment(Number(contentId), userId, userName, body.trim(), 'telegram', photoBase64, false)
       } else {
         const { createComment } = await import('../../supabase/content')
@@ -47,6 +68,7 @@ export function CommentComposer({
       haptic.notification('success')
       onSend()
     } catch (err) {
+      console.error('[CommentComposer] submit error:', err)
       setError(err instanceof Error ? err.message : 'Ошибка отправки')
       haptic.notification('error')
     } finally {

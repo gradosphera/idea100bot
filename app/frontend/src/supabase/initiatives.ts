@@ -253,34 +253,51 @@ const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || ''
  * Используется кэш в localStorage для избежания повторных загрузок.
  */
 export async function urlToBase64(url: string, maxBytes = 50_000): Promise<string | null> {
-  if (!url) return null
+  console.log('[urlToBase64] called with url:', url)
+  if (!url) {
+    console.log('[urlToBase64] no url, returning null')
+    return null
+  }
 
   const cacheKey = `avatar_b64_${url}`
   const cached = localStorage.getItem(cacheKey)
-  if (cached) return cached
+  if (cached) {
+    console.log('[urlToBase64] cache hit, length:', cached.length)
+    return cached
+  }
+  console.log('[urlToBase64] cache miss, trying Edge Function...')
 
   // 1. Пробуем через Edge Function (обход CORS для Telegram)
   try {
-    const resp = await fetch(`${SUPABASE_URL}/functions/v1/download-avatar`, {
+    const endpoint = `${SUPABASE_URL}/functions/v1/download-avatar`
+    console.log('[urlToBase64] fetching:', endpoint)
+    const resp = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url }),
       signal: AbortSignal.timeout(10000),
     })
+    console.log('[urlToBase64] Edge Function response status:', resp.status)
     if (resp.ok) {
       const data = await resp.json()
+      console.log('[urlToBase64] Edge Function data:', { hasBase64: !!data.base64, length: data.base64?.length })
       if (data.base64) {
         localStorage.setItem(cacheKey, data.base64)
         return data.base64
       }
+    } else {
+      const errText = await resp.text()
+      console.warn('[urlToBase64] Edge Function error:', errText)
     }
-  } catch {
-    // Edge function failed, fallback to direct fetch
+  } catch (edgeErr: any) {
+    console.warn('[urlToBase64] Edge Function failed:', edgeErr.message)
   }
 
   // 2. Прямой fetch (для MAX и других платформ с CORS)
+  console.log('[urlToBase64] trying direct fetch...')
   try {
     const resp = await fetch(url, { mode: 'cors' })
+    console.log('[urlToBase64] direct fetch status:', resp.status)
     if (!resp.ok) return null
     const blob = await resp.blob()
     if (blob.size > maxBytes) {
@@ -330,21 +347,31 @@ export async function addComment(
   photoBase64: string | null = null,
   isOfficial = false,
 ): Promise<InitiativeComment> {
+  console.log('[addComment] params:', { initiativeId, authorKey, authorName, platform, photoBase64Length: photoBase64?.length ?? 0 })
+
+  const insertData = {
+    initiative_id: initiativeId,
+    author_key: authorKey,
+    author_name: authorName,
+    author_photo_base64: photoBase64,
+    platform,
+    body,
+    is_official: isOfficial,
+  }
+  console.log('[addComment] insert data:', { ...insertData, photoBase64Preview: photoBase64 ? photoBase64.substring(0, 50) + '...' : 'NULL' })
+
   const { data, error } = await supabase
     .from('initiative_comments')
-    .insert({
-      initiative_id: initiativeId,
-      author_key: authorKey,
-      author_name: authorName,
-      author_photo_base64: photoBase64,
-      platform,
-      body,
-      is_official: isOfficial,
-    })
+    .insert(insertData)
     .select()
     .single()
 
-  if (error) throw error
+  if (error) {
+    console.error('[addComment] Supabase error:', error)
+    throw error
+  }
+
+  console.log('[addComment] inserted successfully')
   return data as InitiativeComment
 }
 
