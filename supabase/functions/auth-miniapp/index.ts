@@ -137,8 +137,8 @@ function generateInitialsAvatar(name: string): string {
 
 /**
  * Скачивает аватар по URL (data URL или обычный URL) и конвертирует в base64.
- * Для MAX — формат webp, для Telegram — формат jpeg.
- * Размер: 128x128, качество 0.7.
+ * Для маленьких изображений (< 50KB) — сохраняет оригинальный формат.
+ * Для больших — сжимает через canvas до 128x128.
  */
 async function fetchAndConvertAvatar(
   photoUrl: string,
@@ -163,7 +163,20 @@ async function fetchAndConvertAvatar(
 
   if (!blob.size) return null
 
-  // Конвертируем в целевой формат
+  // Для маленьких изображений (< 50KB) — сохраняем оригинальный формат
+  if (blob.size < 50_000) {
+    try {
+      const buffer = await blob.arrayBuffer()
+      const bytes = new Uint8Array(buffer)
+      const b64 = btoa(String.fromCharCode(...bytes))
+      const mimeType = blob.type || 'image/jpeg'
+      return `data:${mimeType};base64,${b64}`
+    } catch {
+      return null
+    }
+  }
+
+  // Для больших — сжимаем через canvas до 128x128
   try {
     const imgBlob = new Blob([blob], { type: blob.type || 'image/jpeg' })
     const img = await createImageBitmap(imgBlob)
