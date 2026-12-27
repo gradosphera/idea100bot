@@ -11,7 +11,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "cp .env.production .env 2>/dev/null; tsc -b && vite build",
     "test": "tsc -p tsconfig.test.json && tsx --test test/*.test.ts",
     "preview": "vite preview"
   },
