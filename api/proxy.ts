@@ -106,6 +106,17 @@ export default {
       responseHeaders.set('access-control-allow-origin', '*')
       responseHeaders.set('access-control-expose-headers', 'content-range')
 
+      // Null body status codes (1xx, 204, 304) cannot have a body
+      const nullBodyStatuses = [100, 101, 102, 204, 205, 304]
+      if (nullBodyStatuses.includes(response.status)) {
+        responseHeaders.delete('Content-Type')
+        return new Response(null, {
+          status: response.status,
+          statusText: response.statusText,
+          headers: responseHeaders,
+        })
+      }
+
       let data = await response.text()
 
       // When Supabase client uses .single(), it sends x-supabase-api-version: rpc-query
