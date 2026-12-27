@@ -1,6 +1,15 @@
 // Edge Function: auth-miniapp
 // Авторизация через Telegram WebApp initData (доверяем initDataUnsafe от SDK)
 
+const FETCH_TIMEOUT_MS = 8000
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`Fetch timed out after ${ms}ms`)), ms)
+    promise.then((v) => { clearTimeout(timer); resolve(v) }).catch((e) => { clearTimeout(timer); reject(e) })
+  })
+}
+
 Deno.serve(async (req: Request) => {
   const corsHeaders = {
     'Access-Control-Allow-Origin': '*',
@@ -71,15 +80,18 @@ Deno.serve(async (req: Request) => {
     let user: any
 
     // Сначала ищем существующего пользователя
-    const getResp = await fetch(
-      `${supabaseUrl}/rest/v1/users?platform=eq.${platform}&external_id=eq.${userId}&select=*`,
-      {
-        method: 'GET',
-        headers: {
-          'apikey': supabaseKey,
-          'Authorization': `Bearer ${supabaseKey}`,
-        },
-      }
+    const getResp = await withTimeout(
+      fetch(
+        `${supabaseUrl}/rest/v1/users?platform=eq.${platform}&external_id=eq.${userId}&select=*`,
+        {
+          method: 'GET',
+          headers: {
+            'apikey': supabaseKey,
+            'Authorization': `Bearer ${supabaseKey}`,
+          },
+        }
+      ),
+      FETCH_TIMEOUT_MS
     )
 
     if (getResp.ok) {
@@ -87,23 +99,26 @@ Deno.serve(async (req: Request) => {
       if (users.length > 0) {
         // Обновляем существующего
         const existingUser = users[0]
-        const updateResp = await fetch(
-          `${supabaseUrl}/rest/v1/users?id=eq.${existingUser.id}`,
-          {
-            method: 'PATCH',
-            headers: {
-              'apikey': supabaseKey,
-              'Authorization': `Bearer ${supabaseKey}`,
-              'Content-Type': 'application/json',
-              'Prefer': 'return=representation',
-            },
-            body: JSON.stringify({
-              username: userUsername || null,
-              first_name: userFirstName || null,
-              last_name: userLastName || null,
-              photo_url: userPhotoUrl || null,
-            }),
-          }
+        const updateResp = await withTimeout(
+          fetch(
+            `${supabaseUrl}/rest/v1/users?id=eq.${existingUser.id}`,
+            {
+              method: 'PATCH',
+              headers: {
+                'apikey': supabaseKey,
+                'Authorization': `Bearer ${supabaseKey}`,
+                'Content-Type': 'application/json',
+                'Prefer': 'return=representation',
+              },
+              body: JSON.stringify({
+                username: userUsername || null,
+                first_name: userFirstName || null,
+                last_name: userLastName || null,
+                photo_url: userPhotoUrl || null,
+              }),
+            }
+          ),
+          FETCH_TIMEOUT_MS
         )
         if (updateResp.ok) {
           const updated = await updateResp.json()
@@ -116,27 +131,30 @@ Deno.serve(async (req: Request) => {
 
     // Если не нашли — создаём нового
     if (!user) {
-      const createResp = await fetch(`${supabaseUrl}/rest/v1/users`, {
-        method: 'POST',
-        headers: {
-          'apikey': supabaseKey,
-          'Authorization': `Bearer ${supabaseKey}`,
-          'Content-Type': 'application/json',
-          'Prefer': 'return=representation',
-        },
-        body: JSON.stringify({
-          platform,
-          external_id: userId,
-          username: userUsername || null,
-          first_name: userFirstName || null,
-          last_name: userLastName || null,
-          photo_url: userPhotoUrl || null,
+      const createResp = await withTimeout(
+        fetch(`${supabaseUrl}/rest/v1/users`, {
+          method: 'POST',
+          headers: {
+            'apikey': supabaseKey,
+            'Authorization': `Bearer ${supabaseKey}`,
+            'Content-Type': 'application/json',
+            'Prefer': 'return=representation',
+          },
+          body: JSON.stringify({
+            platform,
+            external_id: userId,
+            username: userUsername || null,
+            first_name: userFirstName || null,
+            last_name: userLastName || null,
+            photo_url: userPhotoUrl || null,
+          }),
         }),
-      })
+        FETCH_TIMEOUT_MS
+      )
 
       if (!createResp.ok) {
         const errText = await createResp.text()
-        console.error('[auth] create failed:', resp.status, errText.substring(0, 300))
+        console.error('[auth] create failed:', createResp.status, errText.substring(0, 300))
         return new Response(JSON.stringify({ error: 'User creation failed', detail: errText.substring(0, 200) }), {
           status: 500,
           headers: { 'Content-Type': 'application/json', ...corsHeaders },

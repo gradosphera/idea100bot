@@ -2,13 +2,16 @@ import type { AuthResponse } from './types'
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || ''
 
-async function tryAuth(endpoint: string, initData: string, platform: 'telegram' | 'max'): Promise<AuthResponse> {
+const AUTH_TIMEOUT_MS = 15000
+
+async function tryAuth(endpoint: string, initData: string, platform: 'telegram' | 'max', signal?: AbortSignal): Promise<AuthResponse> {
   console.log('[auth] trying:', endpoint)
 
   const response = await fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ initData, platform }),
+    signal,
   })
 
   const text = await response.text()
@@ -35,12 +38,31 @@ export async function postInit(
   console.log('[auth] initData (last 100):', initData.substring(initData.length - 100))
   console.log('[auth] initData hex (first 50 bytes):', [...new TextEncoder().encode(initData.substring(0, 50))].map(b => b.toString(16).padStart(2, '0')).join(' '))
 
-  // Direct to Supabase Edge Function (Vercel proxy disabled)
-
-  // Fallback: direct Supabase Edge Function
-  if (supabaseUrl) {
-    return await tryAuth(`${supabaseUrl}/functions/v1/auth-miniapp`, initData, platform)
+  if (!supabaseUrl) {
+    throw new Error('No auth endpoint configured (VITE_SUPABASE_URL required)')
   }
 
-  throw new Error('No auth endpoint configured (VITE_SUPABASE_URL required)')
+  const endpoint = `${supabaseUrl}/functions/v1/auth-miniapp`
+
+  // Retry with timeout: Edge Function may be slow on first deploy
+  const controller = new AbortController()
+  const timeoutId = setTimeout(() => controller.abort(), AUTH_TIMEOUT_MS)
+
+  try {
+    return await tryAuth(endpoint, initData, platform, controller.signal)
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    console.warn('[auth] first attempt failed:', msg)
+    // One retry after a short delay
+    await new Promise((r) => setTimeout(r, 1500))
+    const controller2 = new AbortController()
+    const timeoutId2 = setTimeout(() => controller2.abort(), AUTH_TIMEOUT_MS)
+    try {
+      return await tryAuth(endpoint, initData, platform, controller2.signal)
+    } finally {
+      clearTimeout(timeoutId2)
+    }
+  } finally {
+    clearTimeout(timeoutId)
+  }
 }
