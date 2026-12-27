@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getInitiative, toggleVote, type Initiative, type InitiativeComment } from '../../supabase/initiatives'
+import { getInitiative, toggleVote, type Initiative, type InitiativeComment, urlToBase64 } from '../../supabase/initiatives'
 import type { AuthResponse } from '../../supabase/types'
 import { haptic, backButton, sharePost } from '../../platform/platformBridge'
 import { CommentCard } from './CommentCard'
@@ -24,6 +24,7 @@ export function InitiativeDetail({
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [voting, setVoting] = useState(false)
+  const [userPhotoBase64, setUserPhotoBase64] = useState<string | null>(null)
   const initiativeRef = useRef<Initiative | null>(null)
 
   const loadInitiative = useCallback(async () => {
@@ -44,6 +45,15 @@ export function InitiativeDetail({
   useEffect(() => {
     loadInitiative()
   }, [loadInitiative])
+
+  // Загружаем аватар пользователя в base64
+  useEffect(() => {
+    const photoUrl = user.photo_url
+    if (!photoUrl) return
+    urlToBase64(photoUrl).then((b64) => {
+      if (b64) setUserPhotoBase64(b64)
+    })
+  }, [user.photo_url])
 
   useEffect(() => {
     document.documentElement.classList.add('modal-open')
@@ -296,6 +306,8 @@ export function InitiativeDetail({
                 {comments.map((comment) => {
                   const isOwn = comment.author_key === user.user_id
                   const authorFullName = comment.author_name
+                  // Используем photo_base64 из базы (для всех) или фото текущего пользователя
+                  const photoBase64 = comment.author_photo_base64 || (isOwn ? userPhotoBase64 : null)
                   return (
                     <CommentCard
                       key={comment.id}
@@ -307,7 +319,7 @@ export function InitiativeDetail({
                           id: comment.author_key,
                           first_name: authorFullName,
                           username: isOwn ? user.username : null,
-                          photo_url: isOwn ? user.photo_url : null,
+                          photo_url: null, // используем photo_base64
                         },
                         body: comment.body,
                         is_official: comment.is_official,
@@ -317,6 +329,7 @@ export function InitiativeDetail({
                       adminModeEnabled={adminModeEnabled}
                       own={isOwn}
                       onDelete={() => loadInitiative()}
+                      authorPhotoBase64={photoBase64}
                     />
                   )
                 })}
@@ -330,6 +343,7 @@ export function InitiativeDetail({
         contentId={String(initiative.id)}
         userId={user.user_id}
         userName={user.first_name + (user.last_name ? ` ${user.last_name}` : '')}
+        userPhotoBase64={userPhotoBase64}
         contentType="initiative"
         onSend={() => loadInitiative()}
       />

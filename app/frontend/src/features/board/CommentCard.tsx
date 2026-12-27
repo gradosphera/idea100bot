@@ -3,8 +3,10 @@ import type { Comment } from '../../supabase/types'
 
 export function CommentCard({
   comment,
+  authorPhotoBase64,
 }: {
   comment: Comment
+  authorPhotoBase64?: string | null
   contentID?: string
   adminModeEnabled?: boolean
   own?: boolean
@@ -23,6 +25,7 @@ export function CommentCard({
             className="comment-card__avatar"
             path={username ? `/avatars/${username}` : undefined}
             photoURL={photoURL ?? undefined}
+            photoBase64={authorPhotoBase64 ?? undefined}
           />
           <span className="comment-card__author">
             {authorName}

@@ -8,6 +8,8 @@ export interface CommentComposerProps {
   userId: string
   /** Имя пользователя для комментария */
   userName?: string
+  /** Base64 аватар пользователя */
+  userPhotoBase64?: string | null
   /** Тип контента: 'post' или 'initiative' */
   contentType: 'post' | 'initiative'
   /** Callback при успешной отправке */
@@ -18,6 +20,7 @@ export function CommentComposer({
   contentId,
   userId,
   userName = '',
+  userPhotoBase64 = null,
   contentType,
   onSend,
 }: CommentComposerProps) {
@@ -33,7 +36,7 @@ export function CommentComposer({
     try {
       if (contentType === 'initiative') {
         const { addComment } = await import('../../supabase/initiatives')
-        await addComment(Number(contentId), userId, userName, body.trim(), 'telegram', false)
+        await addComment(Number(contentId), userId, userName, body.trim(), 'telegram', userPhotoBase64, false)
       } else {
         const { createComment } = await import('../../supabase/content')
         await createComment(contentId, userId, body.trim(), false)

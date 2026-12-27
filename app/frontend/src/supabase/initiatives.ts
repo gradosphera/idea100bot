@@ -45,6 +45,7 @@ export interface InitiativeComment {
   initiative_id: number
   author_key: string
   author_name: string
+  author_photo_base64: string | null
   platform: string
   body: string
   is_official: boolean
@@ -240,6 +241,57 @@ export async function toggleVote(
 }
 
 // ============================================
+// Утилиты для аватаров
+// ============================================
+
+/**
+ * Конвертирует URL изображения в base64 data URL.
+ * Используется кэш в localStorage для избежания повторных загрузок.
+ */
+export async function urlToBase64(url: string, maxBytes = 50_000): Promise<string | null> {
+  if (!url) return null
+  try {
+    const cached = localStorage.getItem(`avatar_b64_${url}`)
+    if (cached) return cached
+
+    const resp = await fetch(url, { mode: 'cors' })
+    if (!resp.ok) return null
+    const blob = await resp.blob()
+    if (blob.size > maxBytes) {
+      // Сжимаем через canvas
+      const canvas = document.createElement('canvas')
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return null
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const i = new Image()
+        i.crossOrigin = 'anonymous'
+        i.onload = () => resolve(i)
+        i.onerror = () => reject(new Error('img fail'))
+        i.src = URL.createObjectURL(blob)
+      })
+      const size = 128
+      canvas.width = size
+      canvas.height = size
+      ctx.drawImage(img, 0, 0, size, size)
+      URL.revokeObjectURL(img.src)
+      const compressed = canvas.toDataURL('image/jpeg', 0.7)
+      localStorage.setItem(`avatar_b64_${url}`, compressed)
+      return compressed
+    }
+    const reader = new FileReader()
+    const b64 = await new Promise<string>((resolve, reject) => {
+      reader.onload = () => resolve(reader.result as string)
+      reader.onerror = () => reject(reader.error)
+      reader.readAsDataURL(blob)
+    })
+    localStorage.setItem(`avatar_b64_${url}`, b64)
+    return b64
+  } catch {
+    return null
+  }
+}
+
+// ============================================
 // Комментарии
 // ============================================
 
@@ -249,6 +301,7 @@ export async function addComment(
   authorName: string,
   body: string,
   platform: Platform,
+  photoBase64: string | null = null,
   isOfficial = false,
 ): Promise<InitiativeComment> {
   const { data, error } = await supabase
@@ -257,6 +310,7 @@ export async function addComment(
       initiative_id: initiativeId,
       author_key: authorKey,
       author_name: authorName,
+      author_photo_base64: photoBase64,
       platform,
       body,
       is_official: isOfficial,

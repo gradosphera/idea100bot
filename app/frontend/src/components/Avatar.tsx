@@ -6,9 +6,10 @@ type Props = {
   className: string
   path?: string
   photoURL?: string
+  photoBase64?: string
 }
 
-export function Avatar({ name, className, path, photoURL }: Props) {
+export function Avatar({ name, className, path, photoURL, photoBase64 }: Props) {
   const [failed, setFailed] = useState(false)
   const [objectURL, setObjectURL] = useState('')
   const [failedPhotoURL, setFailedPhotoURL] = useState('')
@@ -44,6 +45,18 @@ export function Avatar({ name, className, path, photoURL }: Props) {
       if (currentObjectURL) URL.revokeObjectURL(currentObjectURL)
     }
   }, [path, showDirect])
+
+  // Приоритет: photoBase64 > direct URL > objectURL > fallback
+  if (photoBase64) {
+    return (
+      <img
+        className={className}
+        src={photoBase64}
+        alt={name}
+        referrerPolicy="no-referrer"
+      />
+    )
+  }
 
   if (showDirect) {
     return (
