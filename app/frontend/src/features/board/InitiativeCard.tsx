@@ -30,6 +30,10 @@ export const InitiativeCard = memo(function InitiativeCard({
   const location = parts[0] || ''
   const audience = parts[1] || null
 
+  // Реальные счётчики из базы
+  const upvotes = initiative.votes_count ?? 0
+  const comments = initiative.comments_count ?? 0
+
   return (
     <button
       className="initiative-card"
@@ -68,8 +72,8 @@ export const InitiativeCard = memo(function InitiativeCard({
             <span className="initiative-card__date">{date}</span>
           </span>
           <span className="initiative-card__stats">
-            <span title="Голоса">▲ 0</span>
-            <span title="Комментарии">💬 0</span>
+            <span title="Голоса">▲ {upvotes}</span>
+            <span title="Комментарии">💬 {comments}</span>
           </span>
         </span>
 
