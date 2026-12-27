@@ -31,12 +31,10 @@ export function InitiativeDetail({
       setLoading(true)
       setError(null)
       const result = await getInitiative(initiativeId)
-      console.log('[InitiativeDetail] Loaded result:', JSON.stringify(result))
       setInitiative(result.initiative)
       initiativeRef.current = result.initiative
       setComments(result.comments)
     } catch (err) {
-      console.error('[InitiativeDetail] Load error:', err)
       setError(err instanceof Error ? err.message : 'Ошибка загрузки')
     } finally {
       setLoading(false)
