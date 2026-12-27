@@ -46,7 +46,7 @@ export function ProfilePage({
       </section>
 
       <section className="section-card">
-        <div className="nav-row" onClick={() => window.open('https://t.me/', '_blank')}>
+        <div className="nav-row" onClick={() => window.open('https://t.me/idea100app', '_blank')}>
           <span className="nav-row__icon nav-row__icon--blue">📢</span>
           <span className="nav-row__label">Канал</span>
           <span className="nav-row__chevron">›</span>
@@ -77,7 +77,7 @@ export function ProfilePage({
           <span className="nav-row__label">Условия использования</span>
           <span className="nav-row__chevron">›</span>
         </div>
-        <div className="nav-row nav-row--link" onClick={() => window.open('https://t.me/', '_blank')}>
+        <div className="nav-row nav-row--link" onClick={() => window.open('https://t.me/idea100app', '_blank')}>
           <span className="nav-row__label">Поддержка</span>
           <span className="nav-row__chevron">›</span>
         </div>

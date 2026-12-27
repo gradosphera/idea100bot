@@ -12,11 +12,11 @@ export function EntryScreen() {
     haptic.impact('light')
     // Пытаемся открыть мессенджер
     if (platform === 'telegram') {
-      window.Telegram?.WebApp?.openLink?.('https://t.me/', false)
+      window.Telegram?.WebApp?.openLink?.('https://t.me/idea100app', false)
     } else if (platform === 'max') {
-      window.WebApp?.openLink?.('https://max.ru/', false)
+      window.WebApp?.openLink?.('https://max.ru/id2703102708_4_bot', false)
     } else {
-      window.open('https://t.me/', '_blank')
+      window.open('https://t.me/idea100app', '_blank')
     }
     setLoading(false)
   }
