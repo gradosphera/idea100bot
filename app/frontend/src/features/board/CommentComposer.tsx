@@ -12,6 +12,8 @@ export interface CommentComposerProps {
   userPhotoUrl?: string | null
   /** Тип контента: 'post' или 'initiative' */
   contentType: 'post' | 'initiative'
+  /** Платформа пользователя: 'telegram' | 'max' */
+  platform: 'telegram' | 'max'
   /** Callback при успешной отправке */
   onSend: () => void
 }
@@ -22,6 +24,7 @@ export function CommentComposer({
   userName = '',
   userPhotoUrl = null,
   contentType,
+  platform = 'telegram',
   onSend,
 }: CommentComposerProps) {
   const [body, setBody] = useState('')
@@ -59,7 +62,7 @@ export function CommentComposer({
         }
 
         console.log('[CommentComposer] calling addComment with photoBase64:', photoBase64 ? 'present' : 'NULL')
-        await addComment(Number(contentId), userId, userName, body.trim(), 'telegram', photoBase64, false)
+        await addComment(Number(contentId), userId, userName, body.trim(), platform, photoBase64, false)
       } else {
         const { createComment } = await import('../../supabase/content')
         await createComment(contentId, userId, body.trim(), false)

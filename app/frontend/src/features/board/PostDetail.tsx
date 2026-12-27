@@ -203,6 +203,7 @@ export function PostDetail({
       <CommentComposer
         contentId={post.id}
         userId={user.user_id}
+        platform={user.platform}
         contentType="post"
         onSend={() => loadPost()}
       />
