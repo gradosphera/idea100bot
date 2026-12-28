@@ -20,12 +20,24 @@ async function proxyAuthFetch(endpoint: string, body: string, signal?: AbortSign
   const headers = new Headers()
   headers.set('Content-Type', 'application/json')
 
-  return fetch(proxyUrl, {
-    method: 'POST',
-    headers,
-    body,
-    signal,
-  })
+  try {
+    return await fetch(proxyUrl, {
+      method: 'POST',
+      headers,
+      body,
+      signal,
+    })
+  } catch (err: any) {
+    // Android WebView may block proxy due to CORS/UA restrictions.
+    // Fall back to direct fetch when proxy fails with a network error.
+    const msg = err?.message || ''
+    console.warn('[auth] proxy fetch failed:', msg)
+    if (msg.includes('failed to fetch') || msg.includes('NetworkError') || msg.includes('network')) {
+      console.warn('[auth] proxy failed, falling back to direct fetch')
+      return fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal })
+    }
+    throw err
+  }
 }
 
 async function tryAuth(endpoint: string, initData: string, platform: 'telegram' | 'max', signal?: AbortSignal): Promise<AuthResponse> {

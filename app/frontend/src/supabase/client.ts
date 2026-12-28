@@ -81,6 +81,12 @@ async function proxyFetch(input: string | URL | Request, options: RequestInit = 
     if (msg.includes('aborted') || msg.includes('abort')) {
       throw new Error('Request timed out (network too slow or server not responding)')
     }
+    // Android WebView may block proxy due to CORS/UA restrictions.
+    // Fall back to direct fetch when proxy fails with a network error.
+    if (msg.includes('failed to fetch') || msg.includes('NetworkError') || msg.includes('network')) {
+      console.warn('[proxy] proxy fetch failed, falling back to direct fetch for:', parsed.pathname)
+      return fetch(input, options)
+    }
     throw new Error(`Network error: ${msg}`)
   }
 }
