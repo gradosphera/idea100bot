@@ -1070,28 +1070,44 @@ html[data-theme='dark'] .initiative-wizard__quarter-range {
 }
 
 .post-detail__vote-btn {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   padding: 8px 16px;
-  border: none;
+  border: 1px solid var(--tg-fallback-separator);
   border-radius: 8px;
-  background: #0098ea;
+  background: transparent;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
-  color: #fff;
-  transition: background 0.15s;
+  color: var(--tg-fallback-text);
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.post-detail__vote-btn svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  color: var(--tg-fallback-hint);
 }
 
 .post-detail__vote-btn:hover:not(:disabled) {
-  background: #007ec9;
+  background: var(--tg-fallback-secondary-bg);
+}
+
+.post-detail__vote-btn--active {
+  border-color: #0098ea;
+  color: #0098ea;
+  background: rgba(0, 152, 234, 0.08);
+}
+
+.post-detail__vote-btn--active svg {
+  color: #0098ea;
 }
 
 .post-detail__vote-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
-  background: #ccc;
 }
 
 .post-detail__comment-count {

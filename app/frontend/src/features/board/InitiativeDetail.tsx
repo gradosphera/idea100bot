@@ -5,6 +5,7 @@ import { haptic, backButton, sharePost } from '../../platform/platformBridge'
 import { CommentCard } from './CommentCard'
 import { CommentComposer } from './CommentComposer'
 import { getTrackLabel, getTrackIcon, getTrackColor, quarterToRange } from '../../config/tracks'
+import { TelegramIcon } from '../../components/TelegramIcon'
 
 export function InitiativeDetail({
   initiativeId,
@@ -26,6 +27,7 @@ export function InitiativeDetail({
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [voting, setVoting] = useState(false)
+  const [userVoteValue, setUserVoteValue] = useState<1 | -1 | 0>(0)
   const initiativeRef = useRef<Initiative | null>(null)
 
   const loadInitiative = useCallback(async () => {
@@ -98,22 +100,33 @@ export function InitiativeDetail({
     }
   }, [onClose])
 
-  const handleVote = useCallback(async () => {
+  const handleUpvote = useCallback(async () => {
     const current = initiativeRef.current
     if (!current || voting) return
     setVoting(true)
-    console.log('[InitiativeDetail] handleVote:', { initiativeId: current.id, user_id: user.user_id })
     try {
-      await toggleVote(current.id, user.user_id, 'telegram')
-      console.log('[InitiativeDetail] vote toggled, reloading...')
+      await toggleVote(current.id, user.user_id, 'telegram', 1)
+      setUserVoteValue((prev) => prev === 1 ? 0 : 1)
       await loadInitiative()
-      console.log('[InitiativeDetail] reloaded')
-      // Refresh main list to update counters
       onRefresh?.()
-      haptic.notification('success')
     } catch (err) {
-      console.error('[InitiativeDetail] vote error:', err)
-      haptic.notification('error')
+      console.error('[InitiativeDetail] upvote error:', err)
+    } finally {
+      setVoting(false)
+    }
+  }, [user.user_id, voting, loadInitiative, onRefresh])
+
+  const handleDownvote = useCallback(async () => {
+    const current = initiativeRef.current
+    if (!current || voting) return
+    setVoting(true)
+    try {
+      await toggleVote(current.id, user.user_id, 'telegram', -1)
+      setUserVoteValue((prev) => prev === -1 ? 0 : -1)
+      await loadInitiative()
+      onRefresh?.()
+    } catch (err) {
+      console.error('[InitiativeDetail] downvote error:', err)
     } finally {
       setVoting(false)
     }
@@ -262,25 +275,38 @@ export function InitiativeDetail({
           )}
 
           {/* Источник */}
-          <div className="post-detail__section">
-            <h2>Источник</h2>
-            <p>
-              {initiative.platform === 'telegram' && '✈️ Telegram'}
-              {initiative.platform === 'max' && '💜 MAX'}
-              {initiative.platform === 'web' && '🌐 Сайт'}
-              {initiative.author_name && ` · ${initiative.author_name}`}
-            </p>
-          </div>
+          {initiative.platform || initiative.author_name ? (
+            <div className="post-detail__section">
+              <h2>Источник</h2>
+              <p>
+                {initiative.platform === 'telegram' && '✈️ Telegram'}
+                {initiative.platform === 'max' && '💜 MAX'}
+                {initiative.platform === 'web' && '🌐 Сайт'}
+                {!initiative.platform && '🌐 Веб'}
+                {initiative.author_name && ` · ${initiative.author_name}`}
+              </p>
+            </div>
+          ) : null}
 
           {/* Действия */}
           <div className="post-detail__actions">
             <button
               type="button"
-              className="post-detail__vote-btn"
-              onClick={handleVote}
+              className={`post-detail__vote-btn ${userVoteValue === 1 ? 'post-detail__vote-btn--active' : ''}`}
+              onClick={handleUpvote}
               disabled={voting}
             >
-              ▲ {initiative.votes_count ?? 0}
+              <TelegramIcon name="thumb-up" />
+              <span>{initiative.votes_count ?? 0}</span>
+            </button>
+            <button
+              type="button"
+              className={`post-detail__vote-btn ${userVoteValue === -1 ? 'post-detail__vote-btn--active' : ''}`}
+              onClick={handleDownvote}
+              disabled={voting}
+            >
+              <TelegramIcon name="thumb-down" />
+              <span>{initiative.downvotes_count ?? 0}</span>
             </button>
             <span className="post-detail__comment-count">💬 {comments.length}</span>
             <button type="button" onClick={handleCopyLink}>

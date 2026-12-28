@@ -94,6 +94,10 @@ export const SuggestionCard = memo(function SuggestionCard({
               <span>{upvotes}</span>
             </span>
             <span className="suggestion-card__stat">
+              <TelegramIcon name="thumb-down" />
+              <span>{initiative.downvotes_count ?? 0}</span>
+            </span>
+            <span className="suggestion-card__stat">
               <TelegramIcon name="reply" />
               <span>{comments}</span>
             </span>

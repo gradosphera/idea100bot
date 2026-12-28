@@ -27,6 +27,7 @@ export interface Initiative {
   author_name: string | null
   user_id: string | null
   votes_count?: number
+  downvotes_count?: number
   comments_count?: number
   created_at: string
 }
@@ -184,22 +185,22 @@ export async function createInitiative(
 }
 
 // ============================================
-// Голосование
+// Голосование (upvote/downvote)
 // ============================================
 
 export async function toggleVote(
   initiativeId: number,
   voterKey: string,
   platform: Platform,
+  voteValue: 1 | -1 = 1,
   tonWallet?: string,
 ): Promise<void> {
-  console.log('[toggleVote] checking existing vote:', { initiativeId, voterKey })
+  console.log('[toggleVote] checking existing vote:', { initiativeId, voterKey, voteValue })
 
-  // Проверяем, есть ли уже голос — используем .select().filter() вместо .single()
-  // т.к. maybeSingle может не работать через прокси
+  // Проверяем, есть ли уже голос
   const { data: existingArr, error } = await supabase
     .from('initiative_votes')
-    .select('id')
+    .select('id, vote_value')
     .eq('initiative_id', initiativeId)
     .eq('voter_key', voterKey)
 
@@ -212,16 +213,31 @@ export async function toggleVote(
   console.log('[toggleVote] existing vote:', existing)
 
   if (existing) {
-    // Удаляем существующий голос (отмена)
-    const { error: deleteError } = await supabase
-      .from('initiative_votes')
-      .delete()
-      .eq('id', existing.id)
-    if (deleteError) {
-      console.error('[toggleVote] delete error:', deleteError)
-      throw deleteError
+    const existingValue = (existing as { vote_value: number }).vote_value ?? 1
+
+    if (existingValue === voteValue) {
+      // Убираем голос (клик по тому же)
+      const { error: deleteError } = await supabase
+        .from('initiative_votes')
+        .delete()
+        .eq('id', existing.id)
+      if (deleteError) {
+        console.error('[toggleVote] delete error:', deleteError)
+        throw deleteError
+      }
+      console.log('[toggleVote] vote removed')
+    } else {
+      // Меняем голос (с up на down или наоборот)
+      const { error: updateError } = await supabase
+        .from('initiative_votes')
+        .update({ vote_value: voteValue })
+        .eq('id', existing.id)
+      if (updateError) {
+        console.error('[toggleVote] update error:', updateError)
+        throw updateError
+      }
+      console.log('[toggleVote] vote changed to', voteValue)
     }
-    console.log('[toggleVote] vote removed')
   } else {
     // Создаём новый голос
     const { error: insertError } = await supabase
@@ -230,13 +246,14 @@ export async function toggleVote(
         initiative_id: initiativeId,
         voter_key: voterKey,
         platform,
+        vote_value: voteValue,
         ton_wallet: tonWallet || null,
       })
     if (insertError) {
       console.error('[toggleVote] insert error:', insertError)
       throw insertError
     }
-    console.log('[toggleVote] vote created')
+    console.log('[toggleVote] vote created:', voteValue)
   }
 }
 
