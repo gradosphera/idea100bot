@@ -59,13 +59,6 @@ export const SuggestionCard = memo(function SuggestionCard({
         {trackIcon}
       </span>
 
-      {/* Moderator status badge */}
-      {initiative.moderator_status === 'pending' && (
-        <span className="suggestion-card__mod-badge" style={{ backgroundColor: '#fff3e0', color: '#e65100' }}>
-          ⏳ На модерации
-        </span>
-      )}
-
       {/* Content */}
       <span className="suggestion-card__content">
         {/* Title with track badge */}
