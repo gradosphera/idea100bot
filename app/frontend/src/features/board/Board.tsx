@@ -98,10 +98,7 @@ export function BoardWithDetail({
     <>
       <div className="board" ref={boardRef}>
         <header className="mtonga__hero">
-          <div className="mtonga__brand">
-            <span className="mtonga__kicker">MAKE TON GREAT AGAIN</span>
-            <h1 className="mtonga__title">MTONGA</h1>
-          </div>
+          <h1 className="mtonga__title">Идеи 100-летия г. Комсомольск-на-Амуре</h1>
         </header>
 
         <div className="board-feed-header">
@@ -159,28 +156,28 @@ export function BoardWithDetail({
                   onClick={() => setTrack('routes')}
                   type="button"
                 >
-                  🗺️ Маршруты
+                  Маршруты
                 </button>
                 <button
                   className={`mtonga-tab ${track === 'blagoustroystvo' ? 'mtonga-tab--active' : ''}`}
                   onClick={() => setTrack('blagoustroystvo')}
                   type="button"
                 >
-                  🌳 Благоустройство
+                  Благоустройство
                 </button>
                 <button
                   className={`mtonga-tab ${track === 'events' ? 'mtonga-tab--active' : ''}`}
                   onClick={() => setTrack('events')}
                   type="button"
                 >
-                  🎉 События
+                  События
                 </button>
                 <button
                   className={`mtonga-tab ${track === 'infopolicy' ? 'mtonga-tab--active' : ''}`}
                   onClick={() => setTrack('infopolicy')}
                   type="button"
                 >
-                  📢 Инфополитика
+                  Инфополитика
                 </button>
               </div>
             </div>

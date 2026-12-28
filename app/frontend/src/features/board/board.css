@@ -55,6 +55,8 @@
 .mtonga-search svg {
   flex-shrink: 0;
   color: var(--tg-fallback-hint);
+  image-rendering: -webkit-optimize-contrast;
+  image-rendering: crisp-edges;
 }
 
 .mtonga-search input {
@@ -142,6 +144,11 @@
 
 .mtonga-tab--active {
   color: var(--tg-fallback-text);
+  font-weight: 600;
+}
+
+html[data-theme='dark'] .mtonga-tab--active {
+  color: #ffffff;
   font-weight: 600;
 }
 
@@ -364,11 +371,13 @@
 }
 
 .suggestion-card__stat svg {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   flex-shrink: 0;
   color: var(--tg-fallback-hint);
   display: block;
+  image-rendering: -webkit-optimize-contrast;
+  image-rendering: crisp-edges;
 }
 
 .board-state {

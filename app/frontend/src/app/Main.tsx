@@ -42,7 +42,7 @@ export function Main({
   }, [])
 
   const tabs = useMemo<NavItem[]>(
-    () => [{ id: 'board', label: 'MTONGA' }],
+    () => [{ id: 'board', label: 'ИДЕИ' }],
     [],
   )
   const profile = useMemo<NavItem>(

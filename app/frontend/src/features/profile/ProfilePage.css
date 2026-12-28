@@ -31,6 +31,23 @@
   overflow: hidden;
 }
 
+/* Темная тема — темно-серый фон */
+html[data-theme='dark'] .section-card {
+  background: #1c1c1e;
+}
+
+html[data-theme='dark'] .nav-row {
+  color: #ffffff;
+}
+
+html[data-theme='dark'] .nav-row__label {
+  color: #ffffff;
+}
+
+html[data-theme='dark'] .nav-row:active {
+  background: rgba(255, 255, 255, 0.08);
+}
+
 .nav-row {
   display: flex;
   align-items: center;

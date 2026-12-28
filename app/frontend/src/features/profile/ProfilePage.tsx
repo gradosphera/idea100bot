@@ -38,12 +38,15 @@ export function ProfilePage({
         )}
       </header>
 
-      <section className="section-card">
-        <div className="nav-row" onClick={() => setSheet('experimental')}>
-          <span className="nav-row__label">Эксперименты</span>
-          <span className="nav-row__chevron">›</span>
-        </div>
-      </section>
+      {/* Показываем "Эксперименты" только в светлой теме */}
+      {document.documentElement.dataset.theme !== 'dark' && (
+        <section className="section-card">
+          <div className="nav-row" onClick={() => setSheet('experimental')}>
+            <span className="nav-row__label">Эксперименты</span>
+            <span className="nav-row__chevron">›</span>
+          </div>
+        </section>
+      )}
 
       <section className="section-card">
         <div className="nav-row" onClick={() => window.open('https://t.me/idea100app', '_blank')}>
