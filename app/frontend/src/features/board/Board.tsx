@@ -98,7 +98,10 @@ export function BoardWithDetail({
     <>
       <div className="board" ref={boardRef}>
         <header className="mtonga__hero">
-          <h1 className="mtonga__title">Идеи 100-летия г. Комсомольск-на-Амуре</h1>
+          <div className="mtonga__logo-wrap">
+            <img src="/logo.svg" alt="Идеи 100-летия" className="mtonga__logo" />
+          </div>
+          <h1 className="mtonga__title">Идеи 100-летия</h1>
         </header>
 
         <div className="board-feed-header">

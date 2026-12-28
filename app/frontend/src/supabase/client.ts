@@ -62,9 +62,9 @@ async function proxyFetch(input: string | URL | Request, options: RequestInit = 
     body: input instanceof Request ? await input.text() : options.body,
   })
 
-  // 10 second timeout
+  // 30 second timeout (Android WebView can be significantly slower)
   const controller = new AbortController()
-  const timeoutId = setTimeout(() => controller.abort(), 10000)
+  const timeoutId = setTimeout(() => controller.abort(), 30000)
 
   try {
     const response = await fetch(proxyRequest, { signal: controller.signal })
@@ -76,7 +76,12 @@ async function proxyFetch(input: string | URL | Request, options: RequestInit = 
     })
   } catch (err: any) {
     clearTimeout(timeoutId)
-    throw new Error(`Network error: ${err?.message || 'Request failed'}`)
+    const msg = err?.message || ''
+    // Distinguish timeout abort from real network failures
+    if (msg.includes('aborted') || msg.includes('abort')) {
+      throw new Error('Request timed out (network too slow or server not responding)')
+    }
+    throw new Error(`Network error: ${msg}`)
   }
 }
 

@@ -74,6 +74,7 @@ export interface TelegramWebApp extends WebAppExtension {
     link_color?: string
     button_color?: string
     secondary_bg_color?: string
+    section_bg_color?: string
   }
 }
 
@@ -413,6 +414,7 @@ export function applyTelegramTheme(): void {
     if (params.link_color) root.style.setProperty('--tg-fallback-link', params.link_color)
     if (params.button_color) root.style.setProperty('--tg-fallback-accent', params.button_color)
     if (params.secondary_bg_color) root.style.setProperty('--tg-fallback-secondary-bg', params.secondary_bg_color)
+    if (params.section_bg_color) root.style.setProperty('--tg-fallback-section-bg', params.section_bg_color)
   }
 
   // Применяем сразу

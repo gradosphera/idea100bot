@@ -48,6 +48,50 @@ html[data-theme='dark'] .nav-row:active {
   background: rgba(255, 255, 255, 0.08);
 }
 
+/* Fallback для тёмной темы через prefers-color-scheme (когда data-theme не установлен) */
+@media (prefers-color-scheme: dark) {
+  .section-card {
+    background: #1c1c1e !important;
+  }
+
+  .nav-row {
+    color: #ffffff;
+  }
+
+  .nav-row__label {
+    color: #ffffff;
+  }
+
+  .nav-row:active {
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .nav-row--link {
+    color: #ffffff !important;
+  }
+
+  .profile__handle,
+  .nav-row__value,
+  .nav-row__chevron,
+  .sheet__hint,
+  .terms-policy__product,
+  .terms-policy__updated {
+    color: #8e8e93 !important;
+  }
+
+  .terms-policy p {
+    color: #f5f5f7 !important;
+  }
+
+  .sheet {
+    background: #1c1c1e !important;
+  }
+
+  .terms-screen {
+    background: #171b20 !important;
+  }
+}
+
 .nav-row {
   display: flex;
   align-items: center;
