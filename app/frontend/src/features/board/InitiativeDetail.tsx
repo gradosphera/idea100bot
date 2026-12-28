@@ -28,16 +28,19 @@ export function InitiativeDetail({
   const [error, setError] = useState<string | null>(null)
   const [voting, setVoting] = useState(false)
   const [userVoteValue, setUserVoteValue] = useState<1 | -1 | 0>(0)
+  const [replyTo, setReplyTo] = useState<InitiativeComment['reply_to']>(null)
   const initiativeRef = useRef<Initiative | null>(null)
 
   const loadInitiative = useCallback(async () => {
     try {
       setLoading(true)
       setError(null)
-      const result = await getInitiative(initiativeId)
+      const result = await getInitiative(initiativeId, user.user_id)
       setInitiative(result.initiative)
       initiativeRef.current = result.initiative
       setComments(result.comments)
+      // Sync user vote value from server
+      setUserVoteValue(result.initiative.user_vote_value ?? 0)
       // Refresh main list to update counters
       onRefresh?.()
     } catch (err) {
@@ -45,7 +48,7 @@ export function InitiativeDetail({
     } finally {
       setLoading(false)
     }
-  }, [initiativeId, onRefresh])
+  }, [initiativeId, user.user_id, onRefresh])
 
   useEffect(() => {
     loadInitiative()
@@ -111,6 +114,7 @@ export function InitiativeDetail({
       onRefresh?.()
     } catch (err) {
       console.error('[InitiativeDetail] upvote error:', err)
+      alert('Ошибка upvote: ' + (err instanceof Error ? err.message : String(err)))
     } finally {
       setVoting(false)
     }
@@ -127,6 +131,7 @@ export function InitiativeDetail({
       onRefresh?.()
     } catch (err) {
       console.error('[InitiativeDetail] downvote error:', err)
+      alert('Ошибка downvote: ' + (err instanceof Error ? err.message : String(err)))
     } finally {
       setVoting(false)
     }
@@ -297,7 +302,7 @@ export function InitiativeDetail({
               disabled={voting}
             >
               <TelegramIcon name="thumb-up" />
-              <span>{initiative.votes_count ?? 0}</span>
+              <span>{initiative.upvotes_count ?? 0}</span>
             </button>
             <button
               type="button"
@@ -308,7 +313,6 @@ export function InitiativeDetail({
               <TelegramIcon name="thumb-down" />
               <span>{initiative.downvotes_count ?? 0}</span>
             </button>
-            <span className="post-detail__comment-count">💬 {comments.length}</span>
             <button type="button" onClick={handleCopyLink}>
               Ссылка
             </button>
@@ -349,11 +353,20 @@ export function InitiativeDetail({
                         is_official: comment.is_official,
                         created_at: comment.created_at,
                       }}
-                      contentID={String(initiative.id)}
-                      adminModeEnabled={adminModeEnabled}
-                      own={isOwn}
-                      onDelete={() => loadInitiative()}
                       authorPhotoBase64={photoBase64}
+                      replyTo={comment.reply_to}
+                      onReply={() => {
+                        setReplyTo({
+                          id: comment.id,
+                          author_name: comment.author_name,
+                          body: comment.body,
+                        })
+                        // Scroll to composer
+                        window.requestAnimationFrame(() => {
+                          const composer = document.querySelector('.comment-composer textarea')
+                          if (composer) (composer as HTMLTextAreaElement).focus()
+                        })
+                      }}
                     />
                   )
                 })}
@@ -371,6 +384,8 @@ export function InitiativeDetail({
         platform={user.platform}
         contentType="initiative"
         onSend={() => loadInitiative()}
+        replyTo={replyTo}
+        setReplyTo={setReplyTo}
       />
     </div>
   )

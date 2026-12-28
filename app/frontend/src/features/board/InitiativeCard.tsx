@@ -32,7 +32,6 @@ export const InitiativeCard = memo(function InitiativeCard({
   const audience = parts[1] || null
 
   // Реальные счётчики из базы
-  const upvotes = initiative.votes_count ?? 0
   const comments = initiative.comments_count ?? 0
 
   return (
@@ -73,8 +72,11 @@ export const InitiativeCard = memo(function InitiativeCard({
             <span className="initiative-card__date">{date}</span>
           </span>
           <span className="initiative-card__stats">
-            <span title="Голоса">
-              <TelegramIcon name="thumb-up" /> {upvotes}
+            <span title="За">
+              <TelegramIcon name="thumb-up" /> {initiative.upvotes_count ?? 0}
+            </span>
+            <span title="Против">
+              <TelegramIcon name="thumb-down" /> {initiative.downvotes_count ?? 0}
             </span>
             <span title="Комментарии">
               <TelegramIcon name="reply" /> {comments}

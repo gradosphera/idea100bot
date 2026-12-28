@@ -29,7 +29,6 @@ export const SuggestionCard = memo(function SuggestionCard({
     : ''
 
   // Use real counts from database (updated via triggers)
-  const upvotes = initiative.votes_count ?? 0
   const comments = initiative.comments_count ?? 0
 
   // Truncate title to 2 lines
@@ -91,7 +90,7 @@ export const SuggestionCard = memo(function SuggestionCard({
           <span className="suggestion-card__stats">
             <span className="suggestion-card__stat">
               <TelegramIcon name="thumb-up" />
-              <span>{upvotes}</span>
+              <span>{initiative.upvotes_count ?? 0}</span>
             </span>
             <span className="suggestion-card__stat">
               <TelegramIcon name="thumb-down" />

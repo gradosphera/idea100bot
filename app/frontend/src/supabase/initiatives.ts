@@ -27,8 +27,10 @@ export interface Initiative {
   author_name: string | null
   user_id: string | null
   votes_count?: number
+  upvotes_count?: number
   downvotes_count?: number
   comments_count?: number
+  user_vote_value?: number
   created_at: string
 }
 
@@ -51,6 +53,11 @@ export interface InitiativeComment {
   body: string
   is_official: boolean
   created_at: string
+  reply_to?: {
+    id: string
+    author_name: string
+    body: string
+  } | null
 }
 
 export interface BotUser {
@@ -118,10 +125,38 @@ export async function listInitiatives(
 }
 
 // ============================================
+// Идеи пользователя
+// ============================================
+
+export async function listUserInitiatives(
+  userId: string,
+  track?: InitiativeTrack,
+): Promise<Initiative[]> {
+  let queryBuilder = supabase
+    .from('initiatives')
+    .select('*')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .neq('moderator_status', 'rejected')
+
+  if (track) {
+    queryBuilder = queryBuilder.eq('track', track)
+  }
+
+  const { data, error } = await queryBuilder
+
+  if (error) throw error
+  return (data || []) as Initiative[]
+}
+
+// ============================================
 // Детальная информация
 // ============================================
 
-export async function getInitiative(id: number): Promise<InitiativeDetail> {
+export async function getInitiative(
+  id: number,
+  voterKey?: string,
+): Promise<InitiativeDetail> {
   // Use .select().eq() without .single() — proxy may return array
   const { data: initArr, error: initError } = await supabase
     .from('initiatives')
@@ -130,22 +165,56 @@ export async function getInitiative(id: number): Promise<InitiativeDetail> {
 
   if (initError) throw initError
 
-  const initiative = (initArr || [])[0]
+  let initiative = (initArr || [])[0]
   if (!initiative) {
     throw new Error('Инициатива не найдена')
   }
 
+  // Fetch user's current vote if voterKey provided
+  if (voterKey) {
+    const { data: userVoteArr } = await supabase
+      .from('initiative_votes')
+      .select('vote_value')
+      .eq('initiative_id', id)
+      .eq('voter_key', voterKey)
+
+    if (userVoteArr && userVoteArr.length > 0) {
+      initiative.user_vote_value = (userVoteArr[0] as { vote_value: number }).vote_value
+    } else {
+      initiative.user_vote_value = 0
+    }
+  }
+
+  // Fetch comments with parent comment data for replies (self-join)
   const { data: comments, error: commentsError } = await supabase
     .from('initiative_comments')
-    .select('*')
+    .select(`
+      *,
+      reply_to_comment:reply_to_comment_id(
+        author_name,
+        body
+      )
+    `)
     .eq('initiative_id', id)
     .order('created_at', { ascending: true })
 
   if (commentsError) throw commentsError
 
+  // Transform self-join result into reply_to structure
+  const transformedComments = (comments || []).map((c: any) => ({
+    ...c,
+    reply_to: c.reply_to_comment
+      ? {
+          id: c.reply_to_comment_id,
+          author_name: c.reply_to_comment.author_name,
+          body: c.reply_to_comment.body,
+        }
+      : null,
+  })) as InitiativeComment[]
+
   return {
     initiative: initiative as Initiative,
-    comments: (comments || []) as InitiativeComment[],
+    comments: transformedComments,
   }
 }
 
@@ -197,8 +266,8 @@ export async function toggleVote(
 ): Promise<void> {
   console.log('[toggleVote] checking existing vote:', { initiativeId, voterKey, voteValue })
 
-  // Проверяем, есть ли уже голос
-  const { data: existingArr, error } = await supabase
+  // 1. Читаем ТОЛЬКО голос текущего пользователя
+  const { data: userVoteArr, error } = await supabase
     .from('initiative_votes')
     .select('id, vote_value')
     .eq('initiative_id', initiativeId)
@@ -209,14 +278,15 @@ export async function toggleVote(
     throw error
   }
 
-  const existing = existingArr && existingArr.length > 0 ? existingArr[0] : null
-  console.log('[toggleVote] existing vote:', existing)
+  const existing = userVoteArr && userVoteArr.length > 0 ? userVoteArr[0] : null
+  console.log('[toggleVote] existing:', existing)
 
   if (existing) {
     const existingValue = (existing as { vote_value: number }).vote_value ?? 1
 
     if (existingValue === voteValue) {
       // Убираем голос (клик по тому же)
+      console.log('[toggleVote] removing vote id=', existing.id)
       const { error: deleteError } = await supabase
         .from('initiative_votes')
         .delete()
@@ -225,21 +295,36 @@ export async function toggleVote(
         console.error('[toggleVote] delete error:', deleteError)
         throw deleteError
       }
-      console.log('[toggleVote] vote removed')
+      console.log('[toggleVote] vote removed OK')
     } else {
-      // Меняем голос (с up на down или наоборот)
-      const { error: updateError } = await supabase
+      // Меняем голос: удаляем старый и создаём новый (избегаем PATCH)
+      console.log('[toggleVote] changing vote from', existingValue, 'to', voteValue, 'id=', existing.id)
+      const { error: deleteError } = await supabase
         .from('initiative_votes')
-        .update({ vote_value: voteValue })
+        .delete()
         .eq('id', existing.id)
-      if (updateError) {
-        console.error('[toggleVote] update error:', updateError)
-        throw updateError
+      if (deleteError) {
+        console.error('[toggleVote] delete error:', deleteError)
+        throw deleteError
       }
-      console.log('[toggleVote] vote changed to', voteValue)
+      const { error: insertError } = await supabase
+        .from('initiative_votes')
+        .insert({
+          initiative_id: initiativeId,
+          voter_key: voterKey,
+          platform,
+          vote_value: voteValue,
+          ton_wallet: tonWallet || null,
+        })
+      if (insertError) {
+        console.error('[toggleVote] insert error:', insertError)
+        throw insertError
+      }
+      console.log('[toggleVote] vote changed OK')
     }
   } else {
-    // Создаём новый голос
+    // Новый голос
+    console.log('[toggleVote] creating new vote value=', voteValue)
     const { error: insertError } = await supabase
       .from('initiative_votes')
       .insert({
@@ -253,7 +338,7 @@ export async function toggleVote(
       console.error('[toggleVote] insert error:', insertError)
       throw insertError
     }
-    console.log('[toggleVote] vote created:', voteValue)
+    console.log('[toggleVote] vote created OK')
   }
 }
 
@@ -364,6 +449,7 @@ export async function addComment(
   platform: Platform,
   photoBase64: string | null = null,
   isOfficial = false,
+  replyToCommentId?: string,
 ): Promise<InitiativeComment> {
   console.log('[addComment] params:', { initiativeId, authorKey, authorName, platform, photoBase64Length: photoBase64?.length ?? 0 })
 
@@ -375,6 +461,7 @@ export async function addComment(
     platform,
     body,
     is_official: isOfficial,
+    ...(replyToCommentId ? { reply_to_comment_id: replyToCommentId } : {}),
   }
   console.log('[addComment] insert data:', { ...insertData, photoBase64Preview: photoBase64 ? photoBase64.substring(0, 50) + '...' : 'NULL' })
 

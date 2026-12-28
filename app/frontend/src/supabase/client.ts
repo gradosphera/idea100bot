@@ -73,12 +73,18 @@ async function proxyFetch(input: string | URL | Request, options: RequestInit = 
     // Cloudflare Worker proxy may return 400 for POST with select=* (Supabase .select() after .insert())
     // Fall back to direct fetch in this case
     if (response.status === 400 && method === 'POST') {
+      const bodyText = await response.text()
+      console.error('[proxy] proxy 400 response body:', bodyText)
       console.warn('[proxy] proxy returned 400, falling back to direct fetch for:', parsed.pathname)
       return fetch(input, options)
     }
 
-    return new Response(await response.text(), {
-      status: response.status,
+    // Handle null body responses (204 No Content for DELETE)
+    const status = response.status
+    const bodyText = (status !== 204 && status !== 205) ? await response.text() : null
+
+    return new Response(bodyText, {
+      status,
       statusText: response.statusText,
       headers: response.headers,
     })
@@ -89,10 +95,9 @@ async function proxyFetch(input: string | URL | Request, options: RequestInit = 
     if (msg.includes('aborted') || msg.includes('abort')) {
       throw new Error('Request timed out (network too slow or server not responding)')
     }
-    // Android WebView may block proxy due to CORS/UA restrictions.
-    // Fall back to direct fetch when proxy fails with a network error.
-    if (msg.includes('failed to fetch') || msg.includes('NetworkError') || msg.includes('network')) {
-      console.warn('[proxy] proxy fetch failed, falling back to direct fetch for:', parsed.pathname)
+    // CORS preflight failure (e.g. PATCH not allowed by proxy) — try direct fetch
+    if (msg.includes('failed to fetch') || msg.includes('NetworkError') || msg.includes('network') || msg.includes('CORS') || msg.includes('cors')) {
+      console.warn('[proxy] proxy fetch failed (CORS/network), falling back to direct fetch for:', parsed.pathname)
       return fetch(input, options)
     }
     throw new Error(`Network error: ${msg}`)
