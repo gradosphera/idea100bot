@@ -234,8 +234,11 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
+    console.log('[auth] request received')
     const body = await req.text()
+    console.log('[auth] body length:', body.length)
     const { initData, platform }: { initData: string; platform: 'telegram' | 'max' } = JSON.parse(body)
+    console.log('[auth] platform:', platform, 'initData length:', initData?.length)
 
     if (!initData || !platform) {
       return new Response(JSON.stringify({ error: 'Missing initData or platform' }), {
@@ -276,6 +279,11 @@ Deno.serve(async (req: Request) => {
     const supabaseKey = Deno.env.get('DB_KEY') || ''
     const telegramBotToken = Deno.env.get('TELEGRAM_BOT_TOKEN') || ''
 
+    console.log('[auth] userId:', userId, 'firstName:', userFirstName)
+    console.log('[auth] userPhotoUrl:', userPhotoUrl?.substring(0, 80) || '(none)')
+    console.log('[auth] telegramBotToken set:', !!telegramBotToken)
+    console.log('[auth] DB_URL set:', !!supabaseUrl)
+
     if (!supabaseUrl || !supabaseKey) {
       return new Response(JSON.stringify({ error: 'Database credentials missing' }), {
         status: 500,
@@ -284,15 +292,18 @@ Deno.serve(async (req: Request) => {
     }
 
     // === Скачиваем аватар ===
+    console.log('[auth] starting avatar download')
     let userPhotoBase64: string | null = null
 
     // Telegram: скачиваем аватар через Bot API
     if (platform === 'telegram' && telegramBotToken && userId) {
+      console.log('[auth] downloading telegram avatar via Bot API')
       userPhotoBase64 = await fetchAvatarViaBotApi(telegramBotToken, userId)
     }
 
     // MAX / общий fallback: скачиваем аватар по URL из initData
     if (!userPhotoBase64 && userPhotoUrl) {
+      console.log('[auth] downloading MAX avatar via URL')
       userPhotoBase64 = await fetchAndConvertAvatar(userPhotoUrl, platform)
     }
 
@@ -305,8 +316,10 @@ Deno.serve(async (req: Request) => {
     }
 
     // === Записываем/обновляем пользователя в Supabase ===
+    console.log('[auth] avatar done, writing to DB')
     let user: any
 
+    console.log('[auth] DB query: platform=' + platform + ' external_id=' + userId)
     const getResp = await withTimeout(
       fetch(
         `${supabaseUrl}/rest/v1/users?platform=eq.${platform}&external_id=eq.${userId}&select=*`,
@@ -320,9 +333,11 @@ Deno.serve(async (req: Request) => {
       ),
       FETCH_TIMEOUT_MS
     )
+    console.log('[auth] DB getResp status:', getResp.status)
 
     if (getResp.ok) {
       const users = await getResp.json()
+      console.log('[auth] DB found users:', users.length)
       if (users.length > 0) {
         const existingUser = users[0]
         const updateResp = await withTimeout(
