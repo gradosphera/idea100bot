@@ -94,9 +94,10 @@ export default {
 
     const method = request.method
 
-    // Debug: log incoming request
+    // Debug: log incoming request with all headers
     const allParams = new URLSearchParams(url.searchParams).toString()
     console.log(`[proxy] ${method} /rest/v1/${tableParam}?${allParams}`)
+    console.log(`[proxy] all incoming headers:`, Object.fromEntries(request.headers.entries()))
 
     // Determine target URL
     let targetUrl: string
@@ -158,6 +159,8 @@ export default {
       }
 
       console.log(`[proxy] target:`, fullTargetUrl)
+      console.log(`[proxy] outgoing headers:`, Object.fromEntries(headers.entries()))
+      console.log(`[proxy] outgoing body:`, fetchOptions.body)
       const response = await fetch(fullTargetUrl, fetchOptions)
       console.log(`[proxy] response status:`, response.status)
 
