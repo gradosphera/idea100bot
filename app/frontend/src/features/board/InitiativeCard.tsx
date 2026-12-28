@@ -19,13 +19,6 @@ export const InitiativeCard = memo(function InitiativeCard({
   const trackIcon = getTrackIcon(initiative.track)
   const trackColor = getTrackColor(initiative.track)
 
-  // Определяем бейдж источника
-  const sourceBadge: Record<string, string> = {
-    web: '🌐 Сайт',
-    telegram: 'Telegram',
-    max: 'MAX',
-  }
-
   // Парсим локацию и аудиторию из location_audience
   const parts = initiative.location_audience.split(' — ')
   const location = parts[0] || ''
@@ -85,7 +78,9 @@ export const InitiativeCard = memo(function InitiativeCard({
         </span>
 
         <span className="initiative-card__source">
-          {sourceBadge[initiative.platform] || '🌐 Сайт'}
+          {initiative.platform === 'telegram' ? 'Telegram' :
+           initiative.platform === 'max' ? 'MAX' :
+           '🌐 Сайт'}
         </span>
       </span>
     </button>
