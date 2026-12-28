@@ -83,7 +83,6 @@ async function init() {
     authResult = await postInit(initData, platform === 'web' ? 'telegram' : platform)
   } catch (error) {
     console.error('[init] auth failed:', error)
-    const errorMsg = error instanceof Error ? error.message : String(error)
     void import('./features/entry/EntryScreen').then(({ EntryScreen }) => {
       root.render(
         <MaxUI>
