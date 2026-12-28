@@ -125,6 +125,7 @@ export default {
       }
       const qs = searchParams.toString()
       fullTargetUrl = qs ? `${targetUrl}?${qs}` : targetUrl
+      console.log(`[proxy] ${method} ${tableParam} — forwarding query params: ${qs}`)
     }
 
     try {

@@ -247,9 +247,21 @@ export function InitiativeDetail({
             >
               {trackIcon} {trackLabel}
             </span>
-            <span className="post-detail__status post-detail__status--approved">
-              ✅ Одобрена
-            </span>
+            {initiative.moderator_status === 'approved' && (
+              <span className="post-detail__status post-detail__status--approved">
+                ✅ Одобрена
+              </span>
+            )}
+            {initiative.moderator_status === 'pending' && (
+              <span className="post-detail__status" style={{ backgroundColor: '#fff3e0', color: '#e65100' }}>
+                ⏳ На модерации
+              </span>
+            )}
+            {initiative.moderator_status === 'rejected' && (
+              <span className="post-detail__status" style={{ backgroundColor: '#ffebee', color: '#c62828' }}>
+                ❌ Отклонена
+              </span>
+            )}
           </div>
 
           {/* Локация и аудитория */}

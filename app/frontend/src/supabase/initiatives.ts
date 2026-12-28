@@ -246,7 +246,7 @@ export async function createInitiative(
       platform,
       author_name: authorName || null,
       stage: 'post_forum',
-      moderator_status: 'approved',
+      moderator_status: 'pending',
       external_uid: crypto.randomUUID(),
     })
 
