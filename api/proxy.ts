@@ -109,6 +109,10 @@ export default {
     const searchParams = new URLSearchParams()
     for (const [key, value] of url.searchParams.entries()) {
       if (key !== 'table') {
+        // Supabase REST API doesn't support 'select' for POST/PUT/PATCH — strip it
+        if ((method === 'POST' || method === 'PUT' || method === 'PATCH') && key === 'select') {
+          continue
+        }
         searchParams.append(key, value)
       }
     }

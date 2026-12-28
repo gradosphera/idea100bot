@@ -25,12 +25,6 @@ async function proxyFetch(input: string | URL | Request, options: RequestInit = 
     return fetch(input, options)
   }
 
-  // Bypass proxy for POST/PUT/PATCH — proxy schema cache may be stale
-  // and return 400 for valid columns. Direct fetch to Supabase always works.
-  if (method === 'POST' || method === 'PUT' || method === 'PATCH') {
-    return fetch(input, options)
-  }
-
   // Build proxy URL
   const proxyBaseUrl = SUPABASE_PROXY_URL.replace(/\/+$/, '')
   const proxyUrl = `${proxyBaseUrl}/api/supabase/proxy?table=${encodeURIComponent(table)}`
