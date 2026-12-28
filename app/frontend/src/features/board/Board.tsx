@@ -31,6 +31,12 @@ export function BoardWithDetail({
   const [nextCursor, setNextCursor] = useState<string | undefined>()
   const [loadingMore, setLoadingMore] = useState(false)
   const boardRef = useRef<HTMLDivElement>(null)
+  const initiativesRef = useRef<Initiative[]>([])
+
+  // Keep ref in sync with state so loadInitiatives always reads current data
+  useEffect(() => {
+    initiativesRef.current = initiatives
+  }, [initiatives])
 
   const loadInitiatives = useCallback(async (cursor?: string) => {
     try {
@@ -40,6 +46,8 @@ export function BoardWithDetail({
         setLoading(true)
       }
       setError(null)
+
+      const currentInitiatives = initiativesRef.current
 
       if (myIdeasMode) {
         const result = await listUserInitiatives(
@@ -56,10 +64,10 @@ export function BoardWithDetail({
           query,
           20,
           cursor,
-          cursor ? initiatives[initiatives.length - 1]?.id : undefined,
+          cursor ? currentInitiatives[currentInitiatives.length - 1]?.id : undefined,
         )
         // Deduplicate by id before appending
-        const prevIds = new Set(initiatives.map((i) => i.id))
+        const prevIds = new Set(currentInitiatives.map((i) => i.id))
         const newItems = result.items.filter((item) => !prevIds.has(item.id))
         setInitiatives((prev) => cursor && newItems.length > 0 ? [...prev, ...newItems] : result.items)
         setTotal(result.total)
