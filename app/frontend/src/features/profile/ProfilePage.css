@@ -77,6 +77,7 @@ html[data-theme='dark'] .nav-row:active {
   .terms-policy__product,
   .terms-policy__updated {
     color: #8e8e93 !important;
+    display: block !important;
   }
 
   .terms-policy p {
@@ -221,12 +222,14 @@ html[data-theme='dark'] .nav-row:active {
   font-size: 14px;
   color: var(--tg-fallback-hint);
   margin-bottom: 4px;
+  display: block;
 }
 
 .terms-policy__updated {
   font-size: 12px;
   color: var(--tg-fallback-hint);
   margin-top: 0;
+  display: block;
 }
 
 .terms-policy h2 {

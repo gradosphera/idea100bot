@@ -294,7 +294,11 @@ export const backButton = {
 export const haptic = {
   impact(style: 'light' | 'medium' | 'heavy'): void {
     const platform = getPlatform()
-    const hf = platform === 'max' ? window.WebApp?.HapticFeedback : platform === 'telegram' ? window.Telegram?.WebApp?.HapticFeedback : undefined
+    if (platform === 'max') {
+      // MAX Android WebView doesn't support HapticFeedback methods — skip silently
+      return
+    }
+    const hf = platform === 'telegram' ? window.Telegram?.WebApp?.HapticFeedback : undefined
     if (!hf) return
     try {
       ;(hf as HapticStyle).impactOccurred?.(style)
@@ -304,10 +308,8 @@ export const haptic = {
   },
   notification(type: 'success' | 'error' | 'warning'): void {
     const platform = getPlatform()
-    // MAX SDK не поддерживает notificationOccurred — используем impactOccurred
     if (platform === 'max') {
-      const style = type === 'success' ? 'light' : 'medium'
-      haptic.impact(style)
+      // MAX Android WebView doesn't support HapticFeedback — skip silently
       return
     }
     const hf = platform === 'telegram' ? window.Telegram?.WebApp?.HapticFeedback : undefined
@@ -320,7 +322,11 @@ export const haptic = {
   },
   selection(): void {
     const platform = getPlatform()
-    const hf = platform === 'max' ? window.WebApp?.HapticFeedback : platform === 'telegram' ? window.Telegram?.WebApp?.HapticFeedback : undefined
+    if (platform === 'max') {
+      // MAX Android WebView doesn't support HapticFeedback — skip silently
+      return
+    }
+    const hf = platform === 'telegram' ? window.Telegram?.WebApp?.HapticFeedback : undefined
     if (!hf) return
     try {
       ;(hf as HapticStyle).selectionChanged?.()

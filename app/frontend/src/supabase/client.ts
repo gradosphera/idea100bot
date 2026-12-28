@@ -69,6 +69,14 @@ async function proxyFetch(input: string | URL | Request, options: RequestInit = 
   try {
     const response = await fetch(proxyRequest, { signal: controller.signal })
     clearTimeout(timeoutId)
+
+    // Cloudflare Worker proxy may return 400 for POST with select=* (Supabase .select() after .insert())
+    // Fall back to direct fetch in this case
+    if (response.status === 400 && method === 'POST') {
+      console.warn('[proxy] proxy returned 400, falling back to direct fetch for:', parsed.pathname)
+      return fetch(input, options)
+    }
+
     return new Response(await response.text(), {
       status: response.status,
       statusText: response.statusText,
