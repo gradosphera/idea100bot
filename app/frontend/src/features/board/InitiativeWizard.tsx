@@ -29,11 +29,9 @@ function buildLocationAudience(location: string, audience: string[]): string {
 export function InitiativeWizard({
   user,
   onClose,
-  onCreated,
 }: {
   user: AuthResponse
   onClose: () => void
-  onCreated: (_initiativeId: number) => void
 }) {
   const [step, setStep] = useState(0)
   const [track, setTrack] = useState<InitiativeTrack | null>(null)
@@ -126,7 +124,7 @@ export function InitiativeWizard({
     closingConfirmation(false)
     try {
       const locationAudience = buildLocationAudience(location, audience)
-      const created = await createInitiative(
+      await createInitiative(
         {
           track: track as InitiativeTrack,
           title: title.trim(),
@@ -140,14 +138,14 @@ export function InitiativeWizard({
         [user.first_name, user.last_name || ''].filter(Boolean).join(' '),
       )
       haptic.notification('success')
-      onCreated(created.id)
+      onClose()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Ошибка создания')
       haptic.notification('error')
     } finally {
       setLoading(false)
     }
-  }, [track, title, location, audience, expectedResult, quarterStart, quarterEnd, user, onCreated])
+  }, [track, title, location, audience, expectedResult, quarterStart, quarterEnd, user, onClose])
 
   // ---------- Рендер шагов ----------
 

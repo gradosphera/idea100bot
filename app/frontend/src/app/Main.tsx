@@ -36,11 +36,6 @@ export function Main({
     setCreating(true)
   }, [])
 
-  const handleCreated = useCallback((initiativeId: number) => {
-    setCreating(false)
-    haptic.notification('success')
-  }, [])
-
   const tabs = useMemo<NavItem[]>(
     () => [{ id: 'board', label: 'ИДЕИ' }],
     [],
@@ -69,7 +64,6 @@ export function Main({
             user={user}
             miniAppURL={miniAppURL}
             onCreate={handleCreate}
-            onCreated={handleCreated}
           />
         </section>
       </div>
@@ -78,7 +72,6 @@ export function Main({
         <InitiativeWizard
           user={user}
           onClose={() => setCreating(false)}
-          onCreated={handleCreated}
         />
       )}
 
