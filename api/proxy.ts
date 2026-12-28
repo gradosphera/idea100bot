@@ -94,6 +94,10 @@ export default {
 
     const method = request.method
 
+    // Debug: log incoming request
+    const allParams = new URLSearchParams(url.searchParams).toString()
+    console.log(`[proxy] ${method} /rest/v1/${tableParam}?${allParams}`)
+
     // Determine target URL
     let targetUrl: string
 
@@ -143,11 +147,13 @@ export default {
       // Forward body for non-GET requests
       if (method !== 'GET' && method !== 'HEAD') {
         const body = await request.text()
+        console.log(`[proxy] body:`, body)
         if (body) {
           fetchOptions.body = body
         }
       }
 
+      console.log(`[proxy] target:`, fullTargetUrl)
       const response = await fetch(fullTargetUrl, fetchOptions)
 
       // Forward response headers
