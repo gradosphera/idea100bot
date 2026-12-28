@@ -94,11 +94,6 @@ export default {
 
     const method = request.method
 
-    // Debug: log incoming request with all headers
-    const allParams = new URLSearchParams(url.searchParams).toString()
-    console.log(`[proxy] ${method} /rest/v1/${tableParam}?${allParams}`)
-    console.log(`[proxy] all incoming headers:`, Object.fromEntries(request.headers.entries()))
-
     // Determine target URL
     let targetUrl: string
 
@@ -115,7 +110,6 @@ export default {
     let fullTargetUrl = targetUrl
     if (method === 'POST' || method === 'PUT' || method === 'PATCH') {
       fullTargetUrl = targetUrl
-      console.log(`[proxy] ${method} ${tableParam} — stripping all query params for mutation`)
     } else {
       const searchParams = new URLSearchParams()
       for (const [key, value] of url.searchParams.entries()) {
@@ -125,7 +119,6 @@ export default {
       }
       const qs = searchParams.toString()
       fullTargetUrl = qs ? `${targetUrl}?${qs}` : targetUrl
-      console.log(`[proxy] ${method} ${tableParam} — forwarding query params: ${qs}`)
     }
 
     try {
@@ -151,17 +144,12 @@ export default {
       // Forward body for non-GET requests
       if (method !== 'GET' && method !== 'HEAD') {
         const body = await request.text()
-        console.log(`[proxy] body:`, body)
         if (body) {
           fetchOptions.body = body
         }
       }
 
-      console.log(`[proxy] target:`, fullTargetUrl)
-      console.log(`[proxy] outgoing headers:`, Object.fromEntries(headers.entries()))
-      console.log(`[proxy] outgoing body:`, fetchOptions.body)
       const response = await fetch(fullTargetUrl, fetchOptions)
-      console.log(`[proxy] response status:`, response.status)
 
       // Forward response headers
       const responseHeaders = new Headers()
@@ -176,9 +164,6 @@ export default {
       responseHeaders.set('access-control-allow-origin', '*')
       responseHeaders.set('access-control-expose-headers', 'content-range')
 
-      // Debug header for browser network tab
-      responseHeaders.set('x-proxy-debug', `${method} ${tableParam} -> ${fullTargetUrl} (${response.status})`)
-
       // Null body status codes (1xx, 204, 304) cannot have a body
       const nullBodyStatuses = [100, 101, 102, 204, 205, 304]
       if (nullBodyStatuses.includes(response.status)) {
@@ -191,11 +176,6 @@ export default {
       }
 
       let data = await response.text()
-
-      // Log error responses for debugging
-      if (response.status >= 400) {
-        console.log(`[proxy] error response (${response.status}):`, data)
-      }
 
       // When Supabase client uses .single(), it sends x-supabase-api-version: rpc-query
       // The REST API may still return an array; unwrap to single object for client compatibility

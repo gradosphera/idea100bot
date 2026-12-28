@@ -104,8 +104,8 @@ export async function listInitiatives(
     queryBuilder = queryBuilder.eq('track', track)
   }
 
-  // Фильтр по модерации — не показываем отклонённые
-  queryBuilder = queryBuilder.neq('moderator_status', 'rejected')
+  // Показываем только одобренные инициативы
+  queryBuilder = queryBuilder.eq('moderator_status', 'approved')
 
   if (query) {
     queryBuilder = queryBuilder.ilike('title', `%${query}%`)
@@ -132,8 +132,6 @@ export async function listUserInitiatives(
   userId: string,
   track?: InitiativeTrack,
 ): Promise<Initiative[]> {
-  console.log('[listUserInitiatives] userId:', userId)
-
   let queryBuilder = supabase
     .from('initiatives')
     .select('*')
@@ -237,7 +235,6 @@ export async function createInitiative(
   platform: Platform,
   authorName?: string,
 ): Promise<Initiative> {
-  console.log('[createInitiative] inserting with user_id:', userKey)
   const { data: inserted, error } = await supabase
     .from('initiatives')
     .insert({
