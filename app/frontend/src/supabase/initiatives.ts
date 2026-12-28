@@ -246,11 +246,9 @@ export async function createInitiative(
       moderator_status: 'approved',
       external_uid: crypto.randomUUID(),
     })
-    .select()
-    .single()
 
   if (error) throw error
-  return inserted as Initiative
+  return (inserted as Initiative[])[0] as Initiative
 }
 
 // ============================================
@@ -468,8 +466,6 @@ export async function addComment(
   const { data, error } = await supabase
     .from('initiative_comments')
     .insert(insertData)
-    .select()
-    .single()
 
   if (error) {
     console.error('[addComment] Supabase error:', error)
@@ -477,7 +473,7 @@ export async function addComment(
   }
 
   console.log('[addComment] inserted successfully')
-  return data as InitiativeComment
+  return (data as InitiativeComment[])[0] as InitiativeComment
 }
 
 // ============================================
@@ -528,11 +524,9 @@ export async function upsertBotUser(
       },
       { onConflict: 'user_key' }
     )
-    .select()
-    .single()
 
   if (error) throw error
-  return inserted as BotUser
+  return (inserted as BotUser[])[0] as BotUser
 }
 
 // ============================================
