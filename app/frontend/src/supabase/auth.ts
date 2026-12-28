@@ -3,7 +3,7 @@ import type { AuthResponse } from './types'
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || ''
 const supabaseProxyUrl = import.meta.env.VITE_SUPABASE_PROXY_URL || ''
 
-const AUTH_TIMEOUT_MS = 90000
+const AUTH_TIMEOUT_MS = 30000
 
 /**
  * Forwards auth-miniapp request through the Cloudflare Worker proxy.
@@ -66,9 +66,6 @@ export async function postInit(
   platform: 'telegram' | 'max',
 ): Promise<AuthResponse> {
   console.log('[auth] platform:', platform, 'initData.length:', initData.length)
-  console.log('[auth] initData (first 200):', initData.substring(0, 200))
-  console.log('[auth] initData (last 100):', initData.substring(initData.length - 100))
-  console.log('[auth] initData hex (first 50 bytes):', [...new TextEncoder().encode(initData.substring(0, 50))].map(b => b.toString(16).padStart(2, '0')).join(' '))
 
   if (!supabaseUrl) {
     throw new Error('No auth endpoint configured (VITE_SUPABASE_URL required)')
@@ -76,24 +73,11 @@ export async function postInit(
 
   const endpoint = `${supabaseUrl}/functions/v1/auth-miniapp`
 
-  // Retry with timeout: Edge Function may be slow on first deploy
   const controller = new AbortController()
   const timeoutId = setTimeout(() => controller.abort(), AUTH_TIMEOUT_MS)
 
   try {
     return await tryAuth(endpoint, initData, platform, controller.signal)
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err)
-    console.warn('[auth] first attempt failed:', msg)
-    // One retry after a short delay
-    await new Promise((r) => setTimeout(r, 3000))
-    const controller2 = new AbortController()
-    const timeoutId2 = setTimeout(() => controller2.abort(), AUTH_TIMEOUT_MS)
-    try {
-      return await tryAuth(endpoint, initData, platform, controller2.signal)
-    } finally {
-      clearTimeout(timeoutId2)
-    }
   } finally {
     clearTimeout(timeoutId)
   }

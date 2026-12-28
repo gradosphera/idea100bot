@@ -8,7 +8,9 @@ import { TonConnectUIProvider } from './ton/TonProvider'
 import { createRoot } from 'react-dom/client'
 import './styles.css'
 import './features/entry/EntryScreen.css'
+import './components/LoadingScreen.css'
 import { getPlatformAsync, getInitDataRaw, ready, expand } from './platform/platformBridge'
+import { LoadingScreen } from './components/LoadingScreen'
 
 // Инициализируем MAX UI провайдер
 const root = createRoot(document.getElementById('root')!)
@@ -23,6 +25,15 @@ async function init() {
   // Инициализация WebApp
   ready()
   expand()
+
+  // Показываем loading-экран сразу (не чёрный/белый экран)
+  root.render(
+    <MaxUI>
+      <TonConnectUIProvider>
+        <LoadingScreen />
+      </TonConnectUIProvider>
+    </MaxUI>,
+  )
 
   // Dev mode: skip auth and EntryScreen, render App with mock user
   const isDev = new URLSearchParams(window.location.search).get('dev') !== null
@@ -66,9 +77,26 @@ async function init() {
     return
   }
 
-  // Авторизуемся через Supabase Edge Function (внутренний таймаут 60 сек)
-  const authResult = await postInit(initData, platform === 'web' ? 'telegram' : platform)
+  // Авторизуемся через Supabase Edge Function (таймаут 30 сек)
+  let authResult: AuthResponse
+  try {
+    authResult = await postInit(initData, platform === 'web' ? 'telegram' : platform)
+  } catch (error) {
+    console.error('[init] auth failed:', error)
+    const errorMsg = error instanceof Error ? error.message : String(error)
+    void import('./features/entry/EntryScreen').then(({ EntryScreen }) => {
+      root.render(
+        <MaxUI>
+          <TonConnectUIProvider>
+            <EntryScreen />
+          </TonConnectUIProvider>
+        </MaxUI>,
+      )
+    })
+    return
+  }
 
+  // Auth success — заменяем LoadingScreen на App
   void import('./app/App').then((appModule) => {
     const { App } = appModule
     root.render(
@@ -81,9 +109,9 @@ async function init() {
   })
 }
 
-// Fallback на случай если SDK не загрузился — через 60 секунд показываем EntryScreen
+// Fallback на случай если SDK не загрузился — через 120 секунд показываем EntryScreen
 const initTimeout = setTimeout(() => {
-  console.warn('[init] global timeout — rendering EntryScreen fallback')
+  console.warn('[init] global timeout (120s) — rendering EntryScreen fallback')
   void import('./features/entry/EntryScreen').then(({ EntryScreen }) => {
     root.render(
       <MaxUI>
@@ -93,6 +121,6 @@ const initTimeout = setTimeout(() => {
       </MaxUI>,
     )
   })
-}, 60000)
+}, 120000)
 
 init().then(() => clearTimeout(initTimeout)).catch(() => clearTimeout(initTimeout))

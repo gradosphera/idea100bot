@@ -81,7 +81,7 @@ export interface InitiativeDetail {
 // Список инициатив
 // ============================================
 
-const PAGE_SIZE = 20
+const PAGE_SIZE = 10
 
 export async function listInitiatives(
   track?: InitiativeTrack,
