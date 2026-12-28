@@ -5,8 +5,6 @@ const supabaseProxyUrl = import.meta.env.VITE_SUPABASE_PROXY_URL || ''
 
 const AUTH_TIMEOUT_MS = 30000
 
-const PROXY_TIMEOUT_MS = 25000
-
 /**
  * Forwards auth-miniapp request through the Cloudflare Worker proxy.
  * This is needed because MAX web app can't reach Supabase directly.
@@ -22,7 +20,6 @@ async function proxyAuthFetch(endpoint: string, body: string, signal?: AbortSign
   const headers = new Headers()
   headers.set('Content-Type', 'application/json')
 
-  const controller = signal ? { signal } : {}
   return fetch(proxyUrl, {
     method: 'POST',
     headers,
