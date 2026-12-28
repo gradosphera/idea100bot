@@ -1,11 +1,9 @@
 import { useState } from 'react'
 import { Button, Typography } from '@maxhub/max-ui'
-import { detectPlatform } from '../../platform/platformBridge'
 import { haptic } from '../../platform/platformBridge'
 
 export function EntryScreen() {
   const [loading, setLoading] = useState<string | null>(null)
-  const platform = detectPlatform()
 
   const handleOpenMax = () => {
     setLoading('max')
