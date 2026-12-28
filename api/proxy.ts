@@ -110,23 +110,12 @@ export default {
       targetUrl = `${SUPABASE_URL}/rest/v1/${tableParam}`
     }
 
-    // Build query string from remaining params
-    // For POST/PUT/PATCH mutations, Supabase REST doesn't accept query params
-    // (body contains all data). Strip all query params for mutations.
-    let queryString = ''
+    // For POST/PUT/PATCH: reload schema cache so new columns are picked up
+    // This is needed because Supabase REST caches schema and may not see new columns
     let fullTargetUrl = targetUrl
-
     if (method === 'POST' || method === 'PUT' || method === 'PATCH') {
-      console.log(`[proxy] ${method} ${tableParam} — stripping all query params for mutation`)
-    } else {
-      const searchParams = new URLSearchParams()
-      for (const [key, value] of url.searchParams.entries()) {
-        if (key !== 'table') {
-          searchParams.append(key, value)
-        }
-      }
-      queryString = searchParams.toString()
-      fullTargetUrl = queryString ? `${targetUrl}?${queryString}` : targetUrl
+      fullTargetUrl = `${targetUrl}?reload_schema_cache=true`
+      console.log(`[proxy] ${method} ${tableParam} — reloading schema cache`)
     }
 
     try {
@@ -142,11 +131,6 @@ export default {
         if (val) {
           headers.set(h, val)
         }
-      }
-
-      // Reset Supabase REST schema cache for mutations to pick up new columns
-      if (method === 'POST' || method === 'PUT' || method === 'PATCH') {
-        headers.set('Prefer', 'reset-schema-cache')
       }
 
       const fetchOptions: RequestInit = {
