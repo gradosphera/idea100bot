@@ -66,44 +66,22 @@ async function init() {
     return
   }
 
-  // Авторизуемся через Supabase Edge Function с таймаутом
-  const authPromise = postInit(initData, platform === 'web' ? 'telegram' : platform)
+  // Авторизуемся через Supabase Edge Function (внутренний таймаут 60 сек)
+  const authResult = await postInit(initData, platform === 'web' ? 'telegram' : platform)
 
-  try {
-    const authResult = await Promise.race([
-      authPromise,
-      new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error('Таймаут авторизации (10 сек)')), 10000),
-      ),
-    ])
-
-    void import('./app/App').then((appModule) => {
-      const { App } = appModule
-      root.render(
-        <MaxUI>
-          <TonConnectUIProvider>
-            <App session={authResult} />
-          </TonConnectUIProvider>
-        </MaxUI>,
-      )
-    })
-  } catch (error) {
-    // При таймауте авторизации показываем EntryScreen
-    console.warn('[init] auth timeout, falling back to EntryScreen:', error)
-    void import('./features/entry/EntryScreen').then(({ EntryScreen }) => {
-      root.render(
-        <MaxUI>
-          <TonConnectUIProvider>
-            <EntryScreen />
-          </TonConnectUIProvider>
-        </MaxUI>,
-      )
-    })
-  }
+  void import('./app/App').then((appModule) => {
+    const { App } = appModule
+    root.render(
+      <MaxUI>
+        <TonConnectUIProvider>
+          <App session={authResult} />
+        </TonConnectUIProvider>
+      </MaxUI>,
+    )
+  })
 }
 
-// Запускаем инициализацию с таймаутом — если SDK не загрузился за 5 секунд,
-// показываем EntryScreen как fallback (черный экран вместо зависания)
+// Fallback на случай если SDK не загрузился — через 30 секунд показываем EntryScreen
 const initTimeout = setTimeout(() => {
   console.warn('[init] global timeout — rendering EntryScreen fallback')
   void import('./features/entry/EntryScreen').then(({ EntryScreen }) => {
@@ -115,6 +93,6 @@ const initTimeout = setTimeout(() => {
       </MaxUI>,
     )
   })
-}, 15000)
+}, 30000)
 
 init().then(() => clearTimeout(initTimeout)).catch(() => clearTimeout(initTimeout))
