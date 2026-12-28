@@ -110,19 +110,23 @@ export default {
     }
 
     // Build query string from remaining params
-    const searchParams = new URLSearchParams()
-    for (const [key, value] of url.searchParams.entries()) {
-      if (key !== 'table') {
-        // Supabase REST API doesn't support 'select' for POST/PUT/PATCH — strip it
-        if ((method === 'POST' || method === 'PUT' || method === 'PATCH') && key === 'select') {
-          continue
-        }
-        searchParams.append(key, value)
-      }
-    }
+    // For POST/PUT/PATCH mutations, Supabase REST doesn't accept query params
+    // (body contains all data). Strip all query params for mutations.
+    let queryString = ''
+    let fullTargetUrl = targetUrl
 
-    const queryString = searchParams.toString()
-    const fullTargetUrl = queryString ? `${targetUrl}?${queryString}` : targetUrl
+    if (method === 'POST' || method === 'PUT' || method === 'PATCH') {
+      console.log(`[proxy] ${method} ${tableParam} — stripping all query params for mutation`)
+    } else {
+      const searchParams = new URLSearchParams()
+      for (const [key, value] of url.searchParams.entries()) {
+        if (key !== 'table') {
+          searchParams.append(key, value)
+        }
+      }
+      queryString = searchParams.toString()
+      fullTargetUrl = queryString ? `${targetUrl}?${queryString}` : targetUrl
+    }
 
     try {
       const headers = new Headers()
@@ -155,6 +159,7 @@ export default {
 
       console.log(`[proxy] target:`, fullTargetUrl)
       const response = await fetch(fullTargetUrl, fetchOptions)
+      console.log(`[proxy] response status:`, response.status)
 
       // Forward response headers
       const responseHeaders = new Headers()
@@ -181,6 +186,11 @@ export default {
       }
 
       let data = await response.text()
+
+      // Log error responses for debugging
+      if (response.status >= 400) {
+        console.log(`[proxy] error response (${response.status}):`, data)
+      }
 
       // When Supabase client uses .single(), it sends x-supabase-api-version: rpc-query
       // The REST API may still return an array; unwrap to single object for client compatibility
