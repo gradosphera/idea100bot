@@ -73,7 +73,7 @@ async function init() {
     const authResult = await Promise.race([
       authPromise,
       new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error('Таймаут авторизации (3 сек)')), 3000),
+        setTimeout(() => reject(new Error('Таймаут авторизации (10 сек)')), 10000),
       ),
     ])
 
@@ -115,6 +115,6 @@ const initTimeout = setTimeout(() => {
       </MaxUI>,
     )
   })
-}, 5000)
+}, 15000)
 
 init().then(() => clearTimeout(initTimeout)).catch(() => clearTimeout(initTimeout))
