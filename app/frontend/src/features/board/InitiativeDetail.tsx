@@ -12,12 +12,14 @@ export function InitiativeDetail({
   user,
   adminModeEnabled,
   onClose,
+  onRefresh,
 }: {
   initiativeId: number
   miniAppURL: string
   user: AuthResponse
   adminModeEnabled: boolean
   onClose: () => void
+  onRefresh?: () => void
 }) {
   const [initiative, setInitiative] = useState<Initiative | null>(null)
   const [comments, setComments] = useState<InitiativeComment[]>([])
@@ -34,12 +36,14 @@ export function InitiativeDetail({
       setInitiative(result.initiative)
       initiativeRef.current = result.initiative
       setComments(result.comments)
+      // Refresh main list to update counters
+      onRefresh?.()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Ошибка загрузки')
     } finally {
       setLoading(false)
     }
-  }, [initiativeId])
+  }, [initiativeId, onRefresh])
 
   useEffect(() => {
     loadInitiative()
@@ -104,6 +108,8 @@ export function InitiativeDetail({
       console.log('[InitiativeDetail] vote toggled, reloading...')
       await loadInitiative()
       console.log('[InitiativeDetail] reloaded')
+      // Refresh main list to update counters
+      onRefresh?.()
       haptic.notification('success')
     } catch (err) {
       console.error('[InitiativeDetail] vote error:', err)
@@ -111,7 +117,7 @@ export function InitiativeDetail({
     } finally {
       setVoting(false)
     }
-  }, [user.user_id, voting, loadInitiative])
+  }, [user.user_id, voting, loadInitiative, onRefresh])
 
   const handleShare = useCallback(() => {
     if (!initiative) return

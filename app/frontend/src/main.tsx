@@ -2,6 +2,7 @@
 import './platform/webAppStubs'
 
 import { MaxUI } from '@maxhub/max-ui'
+import type { AuthResponse } from './supabase/types'
 import { postInit } from './supabase/auth'
 import { TonConnectUIProvider } from './ton/TonProvider'
 import { createRoot } from 'react-dom/client'
@@ -22,6 +23,34 @@ async function init() {
   // Инициализация WebApp
   ready()
   expand()
+
+  // Dev mode: skip auth and EntryScreen, render App with mock user
+  const isDev = new URLSearchParams(window.location.search).get('dev') !== null
+  if (isDev) {
+    const mockUser: AuthResponse = {
+      user_id: 'dev-user-00000000000000000000000000000000',
+      external_id: '123456789',
+      platform: 'max',
+      username: 'devuser',
+      first_name: 'Dev',
+      last_name: 'User',
+      photo_url: null,
+      photo_base64: null,
+      is_admin: false,
+      start_param: undefined,
+      mini_app_url: 'https://idea100bot.dao-f7d.workers.dev',
+    }
+    void import('./app/App').then(({ App }) => {
+      root.render(
+        <MaxUI>
+          <TonConnectUIProvider>
+            <App session={mockUser} />
+          </TonConnectUIProvider>
+        </MaxUI>,
+      )
+    })
+    return
+  }
 
   // Если нет initData — показываем экран входа
   if (!initData) {

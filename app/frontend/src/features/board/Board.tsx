@@ -277,6 +277,7 @@ export function BoardWithDetail({
           user={user}
           adminModeEnabled={adminModeEnabled}
           onClose={handleCloseDetail}
+          onRefresh={loadInitiatives}
         />
       )}
     </>
