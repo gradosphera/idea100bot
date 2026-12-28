@@ -144,6 +144,11 @@ export default {
         }
       }
 
+      // Reset Supabase REST schema cache for mutations to pick up new columns
+      if (method === 'POST' || method === 'PUT' || method === 'PATCH') {
+        headers.set('Prefer', 'reset-schema-cache')
+      }
+
       const fetchOptions: RequestInit = {
         method,
         headers,
@@ -176,6 +181,9 @@ export default {
       // Forward CORS headers
       responseHeaders.set('access-control-allow-origin', '*')
       responseHeaders.set('access-control-expose-headers', 'content-range')
+
+      // Debug header for browser network tab
+      responseHeaders.set('x-proxy-debug', `${method} ${tableParam} -> ${fullTargetUrl} (${response.status})`)
 
       // Null body status codes (1xx, 204, 304) cannot have a body
       const nullBodyStatuses = [100, 101, 102, 204, 205, 304]
