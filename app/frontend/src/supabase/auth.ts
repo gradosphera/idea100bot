@@ -3,7 +3,7 @@ import type { AuthResponse } from './types'
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || ''
 const supabaseProxyUrl = import.meta.env.VITE_SUPABASE_PROXY_URL || ''
 
-const AUTH_TIMEOUT_MS = 60000
+const AUTH_TIMEOUT_MS = 90000
 
 /**
  * Forwards auth-miniapp request through the Cloudflare Worker proxy.

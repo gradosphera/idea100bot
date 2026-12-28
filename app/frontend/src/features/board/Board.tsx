@@ -101,6 +101,25 @@ export function BoardWithDetail({
     loadInitiatives()
   }, [loadInitiatives])
 
+  // IntersectionObserver для автоподгрузки при скролле
+  const sentinelRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!sentinelRef.current || !nextCursor || loadingMore) return
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting) {
+          loadMore()
+        }
+      },
+      { root: boardRef.current, rootMargin: '200px' }
+    )
+
+    observer.observe(sentinelRef.current)
+    return () => observer.disconnect()
+  }, [nextCursor, loadingMore, loadMore, boardRef.current])
+
   const selectedInitiative = initiatives.find((i) => i.id === selectedId)
 
   return (
@@ -272,19 +291,21 @@ export function BoardWithDetail({
               ))}
             </div>
             {nextCursor && (
-              <div className="board-load-sentinel" aria-live="polite">
-                {loadingMore && !error && (
-                  <p className="board-load-more">Загрузка...</p>
-                )}
-                {error && (
-                  <>
-                    <p className="board-load-sentinel__error">{error}</p>
-                    <button type="button" onClick={loadMore}>
-                      Повторить
-                    </button>
-                  </>
-                )}
-              </div>
+            <div className="board-load-sentinel" ref={sentinelRef}>
+              {loadingMore && (
+                <div className="feed-skeleton" role="status">
+                  <i />
+                </div>
+              )}
+              {!loadingMore && error && (
+                <>
+                  <p className="board-load-sentinel__error">{error}</p>
+                  <button type="button" onClick={loadMore}>
+                    Повторить
+                  </button>
+                </>
+              )}
+            </div>
             )}
           </>
         )}
