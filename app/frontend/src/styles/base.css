@@ -18,6 +18,11 @@ body {
   background: #f5f5f7;
 }
 
+html[data-theme='dark'],
+html[data-theme='dark'] body {
+  background: #171b20;
+}
+
 #root {
   height: 100%;
   overflow: auto;

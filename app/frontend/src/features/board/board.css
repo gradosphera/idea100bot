@@ -6,6 +6,11 @@
   min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
+  background: var(--tg-fallback-bg);
+}
+
+html[data-theme='dark'] .board {
+  background: #171b20;
 }
 
 .board__brand {
