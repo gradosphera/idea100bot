@@ -930,10 +930,20 @@ html[data-theme='dark'] .initiative-wizard__input-group label {
 }
 
 html[data-theme='dark'] .initiative-wizard__input-group input,
-html[data-theme='dark'] .initiative-wizard__input-group textarea,
+html[data-theme='dark'] .initiative-wizard__input-group textarea {
+  background: #1c1c1e;
+  border-color: rgba(255, 255, 255, 0.15);
+  color: #f5f5f7;
+}
+
 html[data-theme='dark'] .initiative-wizard__input-group select {
   background: #1c1c1e;
   border-color: rgba(255, 255, 255, 0.15);
+  color: #f5f5f7;
+}
+
+html[data-theme='dark'] .initiative-wizard__input-group select option {
+  background: #1c1c1e;
   color: #f5f5f7;
 }
 
@@ -967,6 +977,10 @@ html[data-theme='dark'] .initiative-wizard__duplicates p {
 
 html[data-theme='dark'] .initiative-wizard__quarter-range {
   color: #5ac8fa;
+}
+
+html[data-theme='dark'] .initiative-wizard__quarter-row small {
+  color: #f5f5f7;
 }
 
 .initiative-wizard__quarter-range {
@@ -1807,5 +1821,14 @@ html[data-theme='dark'] .comment-composer textarea::placeholder {
 
   .initiative-wizard__quarter-range {
     color: #5ac8fa !important;
+  }
+
+  .initiative-wizard__quarter-row small {
+    color: #f5f5f7 !important;
+  }
+
+  .initiative-wizard__input-group select option {
+    background: #1c1c1e !important;
+    color: #f5f5f7 !important;
   }
 }
