@@ -9,6 +9,7 @@ import commentReply from '../assets/telegram-icons/comment-reply.svg?raw'
 import reply from '../assets/telegram-icons/reply.svg?raw'
 import thumbDown from '../assets/telegram-icons/thumb-down.svg?raw'
 import thumbUp from '../assets/telegram-icons/thumb-up.svg?raw'
+import telegramSend from '../assets/telegram-send.svg?raw'
 
 // Search icon — 18px
 const svgSearch = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="m16.5 16.5 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`
@@ -31,7 +32,7 @@ function normalizeInlineSVG(svg: string): string {
     .replace(/ height="[0-9]+"/, ' height="100%"')
 }
 
-type IconName = 'thumb-up' | 'thumb-down' | 'reply' | 'comment-reply' | 'search' | 'chevron' | 'close' | 'create'
+type IconName = 'thumb-up' | 'thumb-down' | 'reply' | 'comment-reply' | 'search' | 'chevron' | 'close' | 'create' | 'send'
 
 interface TelegramIconProps {
   name: IconName
@@ -51,6 +52,7 @@ export const TelegramIcon = memo(function TelegramIcon({
     'chevron': svgChevron,
     'close': svgClose,
     'create': svgCreate,
+    'send': normalizeInlineSVG(telegramSend),
   }
 
   const svg = svgMap[name]
