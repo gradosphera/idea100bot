@@ -125,8 +125,22 @@ export function detectPlatform(): Platform {
   const tgWebApp = window.Telegram?.WebApp
 
   // Telegram SDK загружен (stub или реальный) — приоритет при запуске в Telegram
+  // Проверяем initData из SDK, из URL search params, и наличие самого объекта WebApp
   if (tgWebApp) {
     return 'telegram'
+  }
+
+  // Fallback: проверяем URL search params для tgWebAppData (Telegram передаёт initData в ?tgWebAppData=...)
+  // Это нужно, потому что HashRouter переписывает location.hash, но search params остаются нетронутыми
+  if (typeof window !== 'undefined') {
+    try {
+      const urlParams = new URLSearchParams(window.location.search)
+      if (urlParams.has('tgWebAppData') || urlParams.has('tgWebAppDataInline')) {
+        return 'telegram'
+      }
+    } catch {
+      // ignore
+    }
   }
 
   // MAX SDK загружен из CDN и имеет реальные данные (initData, platform, version, deviceName)

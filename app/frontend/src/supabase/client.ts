@@ -62,9 +62,9 @@ async function proxyFetch(input: string | URL | Request, options: RequestInit = 
     body: input instanceof Request ? await input.text() : options.body,
   })
 
-  // 30 second timeout (Android WebView can be significantly slower)
+  // 15 second timeout — faster failure on slow mobile connections
   const controller = new AbortController()
-  const timeoutId = setTimeout(() => controller.abort(), 30000)
+  const timeoutId = setTimeout(() => controller.abort(), 15000)
 
   try {
     const response = await fetch(proxyRequest, { signal: controller.signal })

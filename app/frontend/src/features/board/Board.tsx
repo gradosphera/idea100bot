@@ -56,8 +56,12 @@ export function BoardWithDetail({
           query,
           20,
           cursor,
+          cursor ? initiatives[initiatives.length - 1]?.id : undefined,
         )
-        setInitiatives((prev) => cursor ? [...prev, ...result.items] : result.items)
+        // Deduplicate by id before appending
+        const prevIds = new Set(initiatives.map((i) => i.id))
+        const newItems = result.items.filter((item) => !prevIds.has(item.id))
+        setInitiatives((prev) => cursor && newItems.length > 0 ? [...prev, ...newItems] : result.items)
         setTotal(result.total)
         setNextCursor(result.next_cursor)
       }
@@ -118,7 +122,7 @@ export function BoardWithDetail({
 
     observer.observe(sentinelRef.current)
     return () => observer.disconnect()
-  }, [nextCursor, loadingMore, loadMore, boardRef.current])
+  }, [nextCursor, loadingMore, loadMore])
 
   const selectedInitiative = initiatives.find((i) => i.id === selectedId)
 

@@ -89,7 +89,8 @@ export async function listInitiatives(
   query = '',
   limit: number = PAGE_SIZE,
   cursor?: string,
-): Promise<{ items: Initiative[]; total: number; next_cursor?: string }> {
+  cursorId?: number,
+): Promise<{ items: Initiative[]; total: number; next_cursor?: string; next_id?: number }> {
   let queryBuilder = supabase
     .from('initiatives')
     .select('*')
@@ -97,7 +98,11 @@ export async function listInitiatives(
     .limit(limit)
 
   if (cursor) {
-    queryBuilder = queryBuilder.gte('created_at', cursor)
+    // Используем gt (строго больше) вместо gte, чтобы не дублировать последнюю запись предыдущей страницы.
+    // Добавляем secondary filter по id для корректной работы при одинаковых created_at.
+    queryBuilder = queryBuilder
+      .gt('created_at', cursor)
+      .filter('id', 'gt', String(cursorId || 0))
   }
 
   if (track) {
@@ -121,6 +126,7 @@ export async function listInitiatives(
     items,
     total: items.length,
     next_cursor: items.length > 0 ? items[items.length - 1].created_at : undefined,
+    next_id: items.length > 0 ? items[items.length - 1].id : undefined,
   }
 }
 
