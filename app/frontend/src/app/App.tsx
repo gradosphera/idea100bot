@@ -11,7 +11,6 @@ import { parseDeepLink, getStartParam, applyTelegramTheme } from '../platform/pl
 function InitiativeDetailRoute({
   miniAppURL,
   user,
-  isAdmin,
 }: {
   miniAppURL: string
   user: AuthResponse
@@ -24,7 +23,6 @@ function InitiativeDetailRoute({
       initiativeId={parseInt(id, 10)}
       miniAppURL={miniAppURL}
       user={user}
-      adminModeEnabled={isAdmin}
       onClose={() => window.location.hash = ''}
     />
   )

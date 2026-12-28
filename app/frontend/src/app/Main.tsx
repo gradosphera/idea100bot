@@ -68,7 +68,6 @@ export function Main({
             active={tab === 'board'}
             user={user}
             miniAppURL={miniAppURL}
-            adminModeEnabled={experimentalFeatures.adminModeEnabled}
             onCreate={handleCreate}
           />
         </section>

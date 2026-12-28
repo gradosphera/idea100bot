@@ -248,7 +248,7 @@ export async function createInitiative(
     })
 
   if (error) throw error
-  return (inserted as Initiative[])[0] as Initiative
+  return (inserted ?? [])[0] as Initiative
 }
 
 // ============================================
@@ -526,7 +526,7 @@ export async function upsertBotUser(
     )
 
   if (error) throw error
-  return (inserted as BotUser[])[0] as BotUser
+  return (inserted ?? [])[0] as BotUser
 }
 
 // ============================================

@@ -11,13 +11,11 @@ export function BoardWithDetail({
   active,
   user,
   miniAppURL,
-  adminModeEnabled,
   onCreate,
 }: {
   active: boolean
   user: AuthResponse
   miniAppURL: string
-  adminModeEnabled: boolean
   onCreate: () => void
 }) {
   const [initiatives, setInitiatives] = useState<Initiative[]>([])
@@ -305,7 +303,6 @@ export function BoardWithDetail({
           initiativeId={selectedInitiative.id}
           miniAppURL={miniAppURL}
           user={user}
-          adminModeEnabled={adminModeEnabled}
           onClose={handleCloseDetail}
           onRefresh={loadInitiatives}
         />

@@ -11,14 +11,12 @@ export function InitiativeDetail({
   initiativeId,
   miniAppURL,
   user,
-  adminModeEnabled,
   onClose,
   onRefresh,
 }: {
   initiativeId: number
   miniAppURL: string
   user: AuthResponse
-  adminModeEnabled: boolean
   onClose: () => void
   onRefresh?: () => void
 }) {
