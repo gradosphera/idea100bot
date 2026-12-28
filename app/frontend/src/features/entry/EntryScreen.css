@@ -9,37 +9,53 @@
 
 .entry-screen__content {
   max-width: 400px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
 }
 
 .entry-screen__title {
   font-size: 28px;
   font-weight: 700;
-  margin: 0 0 8px;
+  margin: 0;
   color: #0098ea;
-}
-
-.entry-screen__subtitle {
-  font-size: 14px;
-  color: var(--tg-fallback-hint);
-  margin: 0 0 24px;
-  letter-spacing: 1px;
-  text-transform: uppercase;
+  line-height: 1.3;
 }
 
 .entry-screen__hint {
   font-size: 14px;
-  color: var(--tg-fallback-subtitle);
-  margin: 0 0 24px;
+  color: var(--tg-fallback-hint);
+  margin: 0;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.entry-screen__buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
 }
 
 .entry-screen__button {
   padding: 14px 32px;
   border-radius: 999px;
-  background: #0098ea;
-  color: #fff;
   font-size: 16px;
   font-weight: 600;
   transition: transform 0.12s, opacity 0.12s;
+  cursor: pointer;
+  border: none;
+}
+
+.entry-screen__button--max {
+  background: #7c3aed;
+  color: #fff;
+}
+
+.entry-screen__button--telegram {
+  background: #0098ea;
+  color: #fff;
 }
 
 .entry-screen__button:active {
