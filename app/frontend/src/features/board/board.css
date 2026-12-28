@@ -462,6 +462,25 @@ html[data-theme='dark'] .suggestion-card:active {
   text-align: center;
 }
 
+html[data-theme='dark'] .board-state {
+  background: #171b20;
+}
+
+html[data-theme='dark'] .board-state--empty {
+  background: #171b20;
+}
+
+/* Fallback for MAX where data-theme may not be set */
+@media (prefers-color-scheme: dark) {
+  .board-state {
+    background: #171b20 !important;
+  }
+
+  .board-state--empty {
+    background: #171b20 !important;
+  }
+}
+
 .board-state--empty h3 {
   margin-bottom: 8px;
 }

@@ -38,7 +38,29 @@ export function BoardWithDetail({
     initiativesRef.current = initiatives
   }, [initiatives])
 
+  // Refs for reading current state values inside loadInitiatives
+  // without making them useCallback dependencies (prevents callback identity changes)
+  const myIdeasModeRef = useRef(myIdeasMode)
+  const trackRef = useRef(track)
+  const sortRef = useRef(sort)
+  const queryRef = useRef(query)
+  const loadingMoreRef = useRef(loadingMore)
+
+  useEffect(() => { myIdeasModeRef.current = myIdeasMode }, [myIdeasMode])
+  useEffect(() => { trackRef.current = track }, [track])
+  useEffect(() => { sortRef.current = sort }, [sort])
+  useEffect(() => { queryRef.current = query }, [query])
+  useEffect(() => { loadingMoreRef.current = loadingMore }, [loadingMore])
+
+  // Guard to prevent parallel requests
+  const requestInProgress = useRef(false)
+
   const loadInitiatives = useCallback(async (cursor?: string) => {
+    // Guard: skip if a non-pagination request is already in flight
+    if (!cursor && requestInProgress.current) return
+    // Guard: skip pagination if already loading more (read current state via ref)
+    if (cursor && loadingMoreRef.current) return
+
     try {
       if (cursor) {
         setLoadingMore(true)
@@ -48,21 +70,25 @@ export function BoardWithDetail({
       setError(null)
 
       const currentInitiatives = initiativesRef.current
+      const currentMyIdeasMode = myIdeasModeRef.current
+      const currentTrack = trackRef.current
+      const currentSort = sortRef.current
+      const currentQuery = queryRef.current
 
-      if (myIdeasMode) {
+      if (currentMyIdeasMode) {
         const result = await listUserInitiatives(
           user.user_id,
-          track !== 'all' ? track : undefined,
+          currentTrack !== 'all' ? currentTrack : undefined,
         )
         setInitiatives(result)
         setTotal(result.length)
         setNextCursor(undefined)
       } else {
         const result = await listInitiatives(
-          track !== 'all' ? track : undefined,
-          sort,
-          query,
-          20,
+          currentTrack !== 'all' ? currentTrack : undefined,
+          currentSort,
+          currentQuery,
+          10,
           cursor,
           cursor ? currentInitiatives[currentInitiatives.length - 1]?.id : undefined,
         )
@@ -78,17 +104,21 @@ export function BoardWithDetail({
     } finally {
       setLoading(false)
       setLoadingMore(false)
+      if (!cursor) {
+        requestInProgress.current = false
+      }
     }
-  }, [myIdeasMode, track, sort, query, user.user_id])
+  }, [user.user_id])
 
   useEffect(() => {
     if (active) {
+      requestInProgress.current = false
       loadInitiatives()
     }
-  }, [active, track, sort, query, myIdeasMode, loadInitiatives])
+  }, [active, loadInitiatives])
 
   const loadMore = useCallback(() => {
-    if (nextCursor) {
+    if (nextCursor && !loadingMoreRef.current && !requestInProgress.current) {
       loadInitiatives(nextCursor)
     }
   }, [nextCursor, loadInitiatives])
@@ -104,12 +134,14 @@ export function BoardWithDetail({
   const handleSearch = useCallback((e: React.FormEvent) => {
     e.preventDefault()
     setSearchActive(true)
+    requestInProgress.current = false
     loadInitiatives()
   }, [loadInitiatives])
 
   const handleResetSearch = useCallback(() => {
     setQuery('')
     setSearchActive(false)
+    requestInProgress.current = false
     loadInitiatives()
   }, [loadInitiatives])
 
@@ -117,11 +149,11 @@ export function BoardWithDetail({
   const sentinelRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (!sentinelRef.current || !nextCursor || loadingMore) return
+    if (!sentinelRef.current || !nextCursor || loadingMoreRef.current || requestInProgress.current) return
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0].isIntersecting) {
+        if (entries[0].isIntersecting && !loadingMoreRef.current && !requestInProgress.current) {
           loadMore()
         }
       },
@@ -130,7 +162,7 @@ export function BoardWithDetail({
 
     observer.observe(sentinelRef.current)
     return () => observer.disconnect()
-  }, [nextCursor, loadingMore, loadMore])
+  }, [nextCursor, loadMore])
 
   const selectedInitiative = initiatives.find((i) => i.id === selectedId)
 

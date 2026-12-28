@@ -108,9 +108,9 @@ async function init() {
   })
 }
 
-// Fallback на случай если SDK не загрузился — через 120 секунд показываем EntryScreen
+// Fallback на случай если SDK не загрузился — через 180 секунд показываем EntryScreen
 const initTimeout = setTimeout(() => {
-  console.warn('[init] global timeout (120s) — rendering EntryScreen fallback')
+  console.warn('[init] global timeout (180s) — rendering EntryScreen fallback')
   void import('./features/entry/EntryScreen').then(({ EntryScreen }) => {
     root.render(
       <MaxUI>
