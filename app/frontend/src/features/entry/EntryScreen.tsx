@@ -24,7 +24,7 @@ export function EntryScreen() {
       <div className="entry-screen__content">
         <Typography.Title className="entry-screen__title">Идеи 100-летия</Typography.Title>
         <Typography.Text className="entry-screen__hint">
-          Откройте приложение в Telegram для участия
+          Откройте приложение для участия
         </Typography.Text>
         <div className="entry-screen__buttons">
           <Button
