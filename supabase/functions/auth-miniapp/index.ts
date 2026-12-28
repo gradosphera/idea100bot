@@ -157,9 +157,14 @@ async function fetchAndConvertAvatar(
     const resp = await withTimeout(fetch(photoUrl, {
       headers: { 'User-Agent': 'MtongaBot/1.0' },
     }), FETCH_TIMEOUT_MS)
-    if (!resp.ok) return null
+    if (!resp.ok) {
+      console.warn('[avatar] fetch failed for:', photoUrl, 'status:', resp.status)
+      return null
+    }
     blob = await resp.blob()
   }
+
+  console.log('[avatar] blob size:', blob.size, 'type:', blob.type, 'url:', photoUrl.substring(0, 80))
 
   if (!blob.size) return null
 
@@ -170,8 +175,10 @@ async function fetchAndConvertAvatar(
       const bytes = new Uint8Array(buffer)
       const b64 = btoa(String.fromCharCode(...bytes))
       const mimeType = blob.type || 'image/jpeg'
+      console.log('[avatar] small image saved, size:', blob.size, 'mimeType:', mimeType)
       return `data:${mimeType};base64,${b64}`
-    } catch {
+    } catch (err) {
+      console.warn('[avatar] small image btoa failed:', err instanceof Error ? err.message : String(err))
       return null
     }
   }
@@ -187,10 +194,27 @@ async function fetchAndConvertAvatar(
     ctx.drawImage(img, 0, 0, 128, 128)
     img.close()
 
-    const format = platform === 'max' ? 'image/webp' : 'image/jpeg'
-    return canvas.toDataURL(format, 0.7)
-  } catch {
-    return null
+    // Пробуем webp для MAX, затем jpeg как fallback
+    let result = canvas.toDataURL('image/webp', 0.7)
+    if (!result || result.length < 100) {
+      console.warn('[avatar] webp failed, trying jpeg')
+      result = canvas.toDataURL('image/jpeg', 0.8)
+    }
+    console.log('[avatar] large image compressed, result length:', result?.length)
+    return result
+  } catch (err) {
+    console.warn('[avatar] canvas compression failed:', err instanceof Error ? err.message : String(err))
+    // Fallback: возвращаем оригинальный blob как base64 без сжатия
+    try {
+      const buffer = await blob.arrayBuffer()
+      const bytes = new Uint8Array(buffer)
+      const b64 = btoa(String.fromCharCode(...bytes))
+      const mimeType = blob.type || 'image/jpeg'
+      console.log('[avatar] fallback: original blob as base64, size:', blob.size)
+      return `data:${mimeType};base64,${b64}`
+    } catch {
+      return null
+    }
   }
 }
 
