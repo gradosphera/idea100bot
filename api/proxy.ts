@@ -99,7 +99,8 @@ export default {
 
     if (tableParam.startsWith('__functions__/')) {
       const fnPath = tableParam.replace('__functions__/', '')
-      targetUrl = `${SUPABASE_URL}/${fnPath}`
+      // __functions__/v1/auth-miniapp -> /functions/v1/auth-miniapp
+      targetUrl = `${SUPABASE_URL}/functions/${fnPath}`
     } else {
       targetUrl = `${SUPABASE_URL}/rest/v1/${tableParam}`
     }

@@ -1,18 +1,41 @@
 import type { AuthResponse } from './types'
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || ''
+const supabaseProxyUrl = import.meta.env.VITE_SUPABASE_PROXY_URL || ''
 
 const AUTH_TIMEOUT_MS = 30000
+
+const PROXY_TIMEOUT_MS = 25000
+
+/**
+ * Forwards auth-miniapp request through the Cloudflare Worker proxy.
+ * This is needed because MAX web app can't reach Supabase directly.
+ */
+async function proxyAuthFetch(endpoint: string, body: string, signal?: AbortSignal): Promise<Response> {
+  if (!supabaseProxyUrl) {
+    return fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal })
+  }
+
+  const proxyBaseUrl = supabaseProxyUrl.replace(/\/+$/, '')
+  const proxyUrl = `${proxyBaseUrl}/api/supabase/proxy?table=__functions__/v1/auth-miniapp`
+
+  const headers = new Headers()
+  headers.set('Content-Type', 'application/json')
+
+  const controller = signal ? { signal } : {}
+  return fetch(proxyUrl, {
+    method: 'POST',
+    headers,
+    body,
+    signal,
+  })
+}
 
 async function tryAuth(endpoint: string, initData: string, platform: 'telegram' | 'max', signal?: AbortSignal): Promise<AuthResponse> {
   console.log('[auth] trying:', endpoint)
 
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ initData, platform }),
-    signal,
-  })
+  const body = JSON.stringify({ initData, platform })
+  const response = await proxyAuthFetch(endpoint, body, signal)
 
   const text = await response.text()
   console.log('[auth] status:', response.status, 'body:', text.substring(0, 500))
