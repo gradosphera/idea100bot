@@ -1,5 +1,7 @@
 import { useState, useRef } from 'react'
 import { haptic } from '../../platform/platformBridge'
+import { TelegramIcon } from '../../components/TelegramIcon'
+import type { ReplyToInfo } from './CommentCard'
 
 export interface CommentComposerProps {
   contentId: string
@@ -10,6 +12,10 @@ export interface CommentComposerProps {
   contentType: 'post' | 'initiative'
   platform: 'telegram' | 'max'
   onSend: () => void
+  /** Комментарий, на который отвечаем */
+  replyTo?: ReplyToInfo | null
+  /** Очистить режим ответа */
+  setReplyTo: (reply: ReplyToInfo | null) => void
 }
 
 export function CommentComposer({
@@ -20,6 +26,8 @@ export function CommentComposer({
   contentType,
   platform = 'telegram',
   onSend,
+  replyTo,
+  setReplyTo,
 }: CommentComposerProps) {
   const [body, setBody] = useState('')
   const [loading, setLoading] = useState(false)
@@ -45,12 +53,22 @@ export function CommentComposer({
           }
         }
 
-        await addComment(Number(contentId), userId, userName, body.trim(), platform, photoBase64, false)
+        await addComment(
+          Number(contentId),
+          userId,
+          userName,
+          body.trim(),
+          platform,
+          photoBase64,
+          false,
+          replyTo?.id,
+        )
       } else {
         const { createComment } = await import('../../supabase/content')
         await createComment(contentId, userId, body.trim(), false)
       }
       setBody('')
+      setReplyTo(null)
       haptic.notification('success')
       onSend()
     } catch (err) {
@@ -69,24 +87,41 @@ export function CommentComposer({
 
   return (
     <div className="comment-composer">
-      <textarea
-        ref={textareaRef}
-        value={body}
-        maxLength={2000}
-        placeholder="Написать комментарий..."
-        onChange={(e) => setBody(e.target.value)}
-        onKeyDown={handleKeyDown}
-        rows={3}
-      />
-      {error && <p className="comment-composer__error">{error}</p>}
-      <button
-        className="comment-composer__send"
-        onClick={handleSubmit}
-        disabled={!body.trim() || loading}
-        type="button"
-      >
-        {loading ? '...' : '→'}
-      </button>
+      {replyTo && (
+        <div className="comment-composer__reply">
+          <span>
+            <strong>Ответ для {replyTo.author_name}</strong>
+            <small>{replyTo.body}</small>
+          </span>
+          <button
+            type="button"
+            aria-label="Отменить ответ"
+            onClick={() => setReplyTo(null)}
+          >
+            ×
+          </button>
+        </div>
+      )}
+      <div className="comment-composer__row">
+        <textarea
+          ref={textareaRef}
+          value={body}
+          maxLength={2000}
+          placeholder={replyTo ? `Ответ для ${replyTo.author_name}...` : 'Написать комментарий...'}
+          onChange={(e) => setBody(e.target.value)}
+          onKeyDown={handleKeyDown}
+          rows={3}
+        />
+        {error && <p className="comment-composer__error">{error}</p>}
+        <button
+          className="comment-composer__send"
+          onClick={handleSubmit}
+          disabled={!body.trim() || loading}
+          type="button"
+        >
+          {loading ? '...' : <TelegramIcon name="send" />}
+        </button>
+      </div>
     </div>
   )
 }
