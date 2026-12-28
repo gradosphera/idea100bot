@@ -110,12 +110,11 @@ export default {
       targetUrl = `${SUPABASE_URL}/rest/v1/${tableParam}`
     }
 
-    // For POST/PUT/PATCH: reload schema cache so new columns are picked up
-    // This is needed because Supabase REST caches schema and may not see new columns
+    // For POST/PUT/PATCH: strip all query params — Supabase REST doesn't accept them for mutations
+    // (body contains all data).
     let fullTargetUrl = targetUrl
     if (method === 'POST' || method === 'PUT' || method === 'PATCH') {
-      fullTargetUrl = `${targetUrl}?reload_schema_cache=true`
-      console.log(`[proxy] ${method} ${tableParam} — reloading schema cache`)
+      console.log(`[proxy] ${method} ${tableParam} — stripping all query params for mutation`)
     }
 
     try {
