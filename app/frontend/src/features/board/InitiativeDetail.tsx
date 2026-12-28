@@ -294,8 +294,8 @@ export function InitiativeDetail({
             <div className="post-detail__section">
               <h2>Источник</h2>
               <p>
-                {initiative.platform === 'telegram' && '✈️ Telegram'}
-                {initiative.platform === 'max' && '💜 MAX'}
+                {initiative.platform === 'telegram' && 'Telegram'}
+                {initiative.platform === 'max' && 'MAX'}
                 {initiative.platform === 'web' && '🌐 Сайт'}
                 {!initiative.platform && '🌐 Веб'}
                 {initiative.author_name && ` · ${initiative.author_name}`}

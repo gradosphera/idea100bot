@@ -22,8 +22,8 @@ export const InitiativeCard = memo(function InitiativeCard({
   // Определяем бейдж источника
   const sourceBadge: Record<string, string> = {
     web: '🌐 Сайт',
-    telegram: '✈️ Telegram',
-    max: '💜 MAX',
+    telegram: 'Telegram',
+    max: 'MAX',
   }
 
   // Парсим локацию и аудиторию из location_audience
