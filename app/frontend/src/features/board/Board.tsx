@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AuthResponse } from '../../supabase/types'
-import { listInitiatives, type Initiative } from '../../supabase/initiatives'
+import { listInitiatives, listUserInitiatives, type Initiative } from '../../supabase/initiatives'
 import type { InitiativeTrack } from '../../config/tracks'
 import { SuggestionCard } from './SuggestionCard'
 import { InitiativeDetail } from './InitiativeDetail'
@@ -26,6 +26,7 @@ export function BoardWithDetail({
   const [error, setError] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [track, setTrack] = useState<'all' | InitiativeTrack>('all')
+  const [myIdeasMode, setMyIdeasMode] = useState(false)
   const [sort, setSort] = useState<'rating' | 'newest'>('rating')
   const [query, setQuery] = useState('')
   const [searchActive, setSearchActive] = useState(false)
@@ -42,29 +43,39 @@ export function BoardWithDetail({
       }
       setError(null)
 
-      const result = await listInitiatives(
-        track !== 'all' ? track : undefined,
-        sort,
-        query,
-        20,
-        cursor,
-      )
-      setInitiatives((prev) => cursor ? [...prev, ...result.items] : result.items)
-      setTotal(result.total)
-      setNextCursor(result.next_cursor)
+      if (myIdeasMode) {
+        const result = await listUserInitiatives(
+          user.user_id,
+          track !== 'all' ? track : undefined,
+        )
+        setInitiatives(result)
+        setTotal(result.length)
+        setNextCursor(undefined)
+      } else {
+        const result = await listInitiatives(
+          track !== 'all' ? track : undefined,
+          sort,
+          query,
+          20,
+          cursor,
+        )
+        setInitiatives((prev) => cursor ? [...prev, ...result.items] : result.items)
+        setTotal(result.total)
+        setNextCursor(result.next_cursor)
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Ошибка загрузки')
     } finally {
       setLoading(false)
       setLoadingMore(false)
     }
-  }, [track, sort, query])
+  }, [myIdeasMode, track, sort, query, user.user_id])
 
   useEffect(() => {
     if (active) {
       loadInitiatives()
     }
-  }, [active, track, sort, query, loadInitiatives])
+  }, [active, track, sort, query, myIdeasMode, loadInitiatives])
 
   const loadMore = useCallback(() => {
     if (nextCursor) {
@@ -105,33 +116,35 @@ export function BoardWithDetail({
         </header>
 
         <div className="board-feed-header">
-          <form className="mtonga-search" onSubmit={handleSearch}>
-            <TelegramIcon name="search" />
-            <input
-              value={query}
-              maxLength={120}
-              placeholder="Поиск идей..."
-              aria-label="Поиск идей"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              enterKeyHint="search"
-              onChange={(e) => setQuery(e.target.value)}
-            />
-            {query && (
-              <button type="button" onClick={handleResetSearch}>
-                <TelegramIcon name="close" />
-              </button>
-            )}
-          </form>
-          <button
-            type="button"
-            className="mtonga-create-button"
-            aria-label="Добавить идею"
-            onClick={onCreate}
-          >
-            <TelegramIcon name="create" />
-          </button>
+          <div className="mtonga-search-row">
+            <form className="mtonga-search" onSubmit={handleSearch}>
+              <TelegramIcon name="search" />
+              <input
+                value={query}
+                maxLength={120}
+                placeholder="Поиск идей..."
+                aria-label="Поиск идей"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="search"
+                onChange={(e) => setQuery(e.target.value)}
+              />
+              {query && (
+                <button type="button" onClick={handleResetSearch}>
+                  <TelegramIcon name="close" />
+                </button>
+              )}
+            </form>
+            <button
+              type="button"
+              className="mtonga-create-button"
+              aria-label="Добавить идею"
+              onClick={onCreate}
+            >
+              <TelegramIcon name="create" />
+            </button>
+          </div>
 
           <div className="mtonga-tabs-wrapper">
             <button
@@ -148,36 +161,43 @@ export function BoardWithDetail({
             <div className="mtonga-tabs-scroll">
               <div className="mtonga-tabs">
                 <button
-                  className={`mtonga-tab ${track === 'all' ? 'mtonga-tab--active' : ''}`}
-                  onClick={() => setTrack('all')}
+                  className={`mtonga-tab ${!myIdeasMode && track === 'all' ? 'mtonga-tab--active' : ''}`}
+                  onClick={() => { setMyIdeasMode(false); setTrack('all') }}
                   type="button"
                 >
                   Все
                 </button>
                 <button
-                  className={`mtonga-tab ${track === 'routes' ? 'mtonga-tab--active' : ''}`}
-                  onClick={() => setTrack('routes')}
+                  className={`mtonga-tab ${myIdeasMode ? 'mtonga-tab--active' : ''}`}
+                  onClick={() => setMyIdeasMode(true)}
+                  type="button"
+                >
+                  Мои идеи
+                </button>
+                <button
+                  className={`mtonga-tab ${!myIdeasMode && track === 'routes' ? 'mtonga-tab--active' : ''}`}
+                  onClick={() => { setMyIdeasMode(false); setTrack('routes') }}
                   type="button"
                 >
                   Маршруты
                 </button>
                 <button
-                  className={`mtonga-tab ${track === 'blagoustroystvo' ? 'mtonga-tab--active' : ''}`}
-                  onClick={() => setTrack('blagoustroystvo')}
+                  className={`mtonga-tab ${!myIdeasMode && track === 'blagoustroystvo' ? 'mtonga-tab--active' : ''}`}
+                  onClick={() => { setMyIdeasMode(false); setTrack('blagoustroystvo') }}
                   type="button"
                 >
                   Благоустройство
                 </button>
                 <button
-                  className={`mtonga-tab ${track === 'events' ? 'mtonga-tab--active' : ''}`}
-                  onClick={() => setTrack('events')}
+                  className={`mtonga-tab ${!myIdeasMode && track === 'events' ? 'mtonga-tab--active' : ''}`}
+                  onClick={() => { setMyIdeasMode(false); setTrack('events') }}
                   type="button"
                 >
                   События
                 </button>
                 <button
-                  className={`mtonga-tab ${track === 'infopolicy' ? 'mtonga-tab--active' : ''}`}
-                  onClick={() => setTrack('infopolicy')}
+                  className={`mtonga-tab ${!myIdeasMode && track === 'infopolicy' ? 'mtonga-tab--active' : ''}`}
+                  onClick={() => { setMyIdeasMode(false); setTrack('infopolicy') }}
                   type="button"
                 >
                   Инфополитика
@@ -202,7 +222,7 @@ export function BoardWithDetail({
           {loading ? (
             <span className="count-skeleton" aria-hidden="true" />
           ) : (
-            <h2>Всего идей: {total}</h2>
+            <h2>{myIdeasMode ? 'Мои идеи' : `Всего идей: ${total}`}</h2>
           )}
           <label className="mtonga-sort-dropdown">
             <TelegramIcon name="chevron" />
@@ -224,7 +244,7 @@ export function BoardWithDetail({
               Повторить
             </button>
           </div>
-        ) : loading && !searchActive ? (
+        ) : loading ? (
           <div className="feed-skeleton" role="status" aria-label="Загрузка">
             <i />
             <i />
@@ -233,11 +253,13 @@ export function BoardWithDetail({
           </div>
         ) : initiatives.length === 0 ? (
           <div className="board-state board-state--empty">
-            <h3>Идей пока нет</h3>
+            <h3>{myIdeasMode ? 'У вас пока нет идей' : 'Идей пока нет'}</h3>
             <p>
               {searchActive
                 ? 'По вашему запросу ничего не найдено'
-                : 'Будьте первым — предложите идею!'}
+                : myIdeasMode
+                  ? 'Ты ещё не опубликовал ни одного предложения или идеи.'
+                  : 'Будьте первым — предложите идею!'}
             </p>
           </div>
         ) : (
@@ -268,6 +290,14 @@ export function BoardWithDetail({
             )}
           </>
         )}
+
+        <button
+          className="mtonga-contribute-btn"
+          type="button"
+          onClick={onCreate}
+        >
+          + Внести вклад
+        </button>
       </div>
 
       {selectedInitiative && (

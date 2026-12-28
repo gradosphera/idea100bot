@@ -178,7 +178,7 @@ export function InitiativeWizard({
         id="iw-title"
         type="text"
         value={title}
-        maxLength={500}
+        maxLength={100}
         placeholder="Кратко опишите вашу идею..."
         onChange={(e) => setTitle(e.target.value)}
         autoFocus
@@ -193,7 +193,7 @@ export function InitiativeWizard({
           </ul>
         </div>
       )}
-      <small>{title.length}/500</small>
+      <small>{title.length}/100</small>
     </div>
   )
 

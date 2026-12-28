@@ -82,7 +82,7 @@ export function Main({
         />
       )}
 
-      <div className="screen" hidden={tab === 'board'} ref={otherScreenRef}>
+      <div className="screen" hidden={tab !== 'profile'} ref={otherScreenRef}>
         <section className="screen__body">
           <ProfilePage
             user={user}
