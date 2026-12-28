@@ -2,7 +2,7 @@ import type { AuthResponse } from './types'
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || ''
 
-const AUTH_TIMEOUT_MS = 15000
+const AUTH_TIMEOUT_MS = 30000
 
 async function tryAuth(endpoint: string, initData: string, platform: 'telegram' | 'max', signal?: AbortSignal): Promise<AuthResponse> {
   console.log('[auth] trying:', endpoint)
@@ -54,7 +54,7 @@ export async function postInit(
     const msg = err instanceof Error ? err.message : String(err)
     console.warn('[auth] first attempt failed:', msg)
     // One retry after a short delay
-    await new Promise((r) => setTimeout(r, 1500))
+    await new Promise((r) => setTimeout(r, 3000))
     const controller2 = new AbortController()
     const timeoutId2 = setTimeout(() => controller2.abort(), AUTH_TIMEOUT_MS)
     try {

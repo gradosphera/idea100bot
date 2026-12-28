@@ -2,7 +2,7 @@
 // Авторизация через Telegram WebApp initData
 // Аватары скачиваются через Telegram Bot API и сохраняются как base64
 
-const FETCH_TIMEOUT_MS = 8000
+const FETCH_TIMEOUT_MS = 12000
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -186,7 +186,7 @@ async function fetchAndConvertAvatar(
   // Для больших — сжимаем через canvas до 128x128
   try {
     const imgBlob = new Blob([blob], { type: blob.type || 'image/jpeg' })
-    const img = await createImageBitmap(imgBlob)
+    const img = await withTimeout(createImageBitmap(imgBlob), 5000)
     const canvas = new OffscreenCanvas(128, 128)
     const ctx = canvas.getContext('2d')
     if (!ctx) { img.close(); return null }
