@@ -25,6 +25,12 @@ async function proxyFetch(input: string | URL | Request, options: RequestInit = 
     return fetch(input, options)
   }
 
+  // Bypass proxy for POST/PUT/PATCH — proxy schema cache may be stale
+  // and return 400 for valid columns. Direct fetch to Supabase always works.
+  if (method === 'POST' || method === 'PUT' || method === 'PATCH') {
+    return fetch(input, options)
+  }
+
   // Build proxy URL
   const proxyBaseUrl = SUPABASE_PROXY_URL.replace(/\/+$/, '')
   const proxyUrl = `${proxyBaseUrl}/api/supabase/proxy?table=${encodeURIComponent(table)}`
@@ -70,15 +76,6 @@ async function proxyFetch(input: string | URL | Request, options: RequestInit = 
     const response = await fetch(proxyRequest, { signal: controller.signal })
     clearTimeout(timeoutId)
 
-    // Cloudflare Worker proxy may return 400 for POST with select=* (Supabase .select() after .insert())
-    // Fall back to direct fetch in this case
-    if (response.status === 400 && method === 'POST') {
-      const bodyText = await response.text()
-      console.error('[proxy] proxy 400 response body:', bodyText)
-      console.warn('[proxy] proxy returned 400, falling back to direct fetch for:', parsed.pathname)
-      return fetch(input, options)
-    }
-
     // Handle null body responses (204 No Content for DELETE)
     const status = response.status
     const bodyText = (status !== 204 && status !== 205) ? await response.text() : null
@@ -95,7 +92,7 @@ async function proxyFetch(input: string | URL | Request, options: RequestInit = 
     if (msg.includes('aborted') || msg.includes('abort')) {
       throw new Error('Request timed out (network too slow or server not responding)')
     }
-    // CORS preflight failure (e.g. PATCH not allowed by proxy) — try direct fetch
+    // CORS preflight failure — try direct fetch
     if (msg.includes('failed to fetch') || msg.includes('NetworkError') || msg.includes('network') || msg.includes('CORS') || msg.includes('cors')) {
       console.warn('[proxy] proxy fetch failed (CORS/network), falling back to direct fetch for:', parsed.pathname)
       return fetch(input, options)
