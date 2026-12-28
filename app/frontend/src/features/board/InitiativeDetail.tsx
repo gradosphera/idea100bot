@@ -40,7 +40,7 @@ export function InitiativeDetail({
       initiativeRef.current = result.initiative
       setComments(result.comments)
       // Sync user vote value from server
-      setUserVoteValue(result.initiative.user_vote_value ?? 0)
+      setUserVoteValue((result.initiative.user_vote_value ?? 0) as 1 | -1 | 0)
       // Refresh main list to update counters
       onRefresh?.()
     } catch (err) {

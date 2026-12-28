@@ -473,7 +473,7 @@ export async function addComment(
   }
 
   console.log('[addComment] inserted successfully')
-  return (data as InitiativeComment[])[0] as InitiativeComment
+  return (data ?? [])[0] as InitiativeComment
 }
 
 // ============================================

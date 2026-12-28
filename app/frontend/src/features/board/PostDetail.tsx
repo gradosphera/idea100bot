@@ -4,24 +4,24 @@ import type { AuthResponse } from '../../supabase/types'
 import { haptic, backButton, sharePost } from '../../platform/platformBridge'
 import { CommentCard } from './CommentCard'
 import { CommentComposer } from './CommentComposer'
+import type { ReplyToInfo } from './CommentCard'
 
 export function PostDetail({
   postId,
   miniAppURL,
   user,
-  adminModeEnabled,
   onClose,
 }: {
   postId: string
   miniAppURL: string
   user: AuthResponse
-  adminModeEnabled: boolean
   onClose: () => void
 }) {
   const [post, setPost] = useState<Post | null>(null)
   const [comments, setComments] = useState<Comment[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [replyTo, setReplyTo] = useState<ReplyToInfo | null>(null)
 
   const loadPost = useCallback(async () => {
     try {
@@ -188,10 +188,13 @@ export function PostDetail({
                   <CommentCard
                     key={comment.id}
                     comment={comment}
-                    contentID={post.id}
-                    adminModeEnabled={adminModeEnabled}
-                    own={comment.author_id === user.user_id}
-                    onDelete={() => loadPost()}
+                    onReply={() => {
+                      setReplyTo({
+                        id: comment.id,
+                        author_name: comment.author?.first_name || 'Пользователь',
+                        body: comment.body,
+                      })
+                    }}
                   />
                 ))}
               </div>
@@ -206,6 +209,8 @@ export function PostDetail({
         platform={user.platform}
         contentType="post"
         onSend={() => loadPost()}
+        replyTo={replyTo}
+        setReplyTo={setReplyTo}
       />
     </div>
   )
