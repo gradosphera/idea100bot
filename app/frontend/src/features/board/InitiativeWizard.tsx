@@ -134,7 +134,7 @@ export function InitiativeWizard({
           target_quarter_end: quarterEnd,
         },
         user.user_id,
-        'telegram',
+        user.platform as 'web' | 'telegram' | 'max',
         [user.first_name, user.last_name || ''].filter(Boolean).join(' '),
       )
       haptic.notification('success')
