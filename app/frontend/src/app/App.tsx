@@ -101,7 +101,6 @@ export function App({ session }: { session: AuthResponse }) {
                 <InitiativeWizard
                   user={session}
                   onClose={() => window.location.hash = ''}
-                  onCreated={() => window.location.hash = ''}
                 />
               }
             />

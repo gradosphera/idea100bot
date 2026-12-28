@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getInitiative, toggleVote, type Initiative, type InitiativeComment } from '../../supabase/initiatives'
+import { getInitiative, toggleVote, type Initiative, type InitiativeComment, type InitiativeModeratorStatus } from '../../supabase/initiatives'
 import type { AuthResponse } from '../../supabase/types'
 import { haptic, backButton, sharePost } from '../../platform/platformBridge'
 import { CommentCard } from './CommentCard'
@@ -190,7 +190,7 @@ export function InitiativeDetail({
   }
 
   // Показываем сообщение если инициатива отклонена
-  if (initiative.moderator_status === 'rejected') {
+  if (initiative.moderator_status === 'rejected' as InitiativeModeratorStatus) {
     return (
       <div className="post-detail">
         <div className="post-detail__scroll">
