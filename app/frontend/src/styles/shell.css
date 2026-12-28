@@ -41,7 +41,6 @@
   #0098ea;
   box-shadow: 0 18px 44px rgba(26, 91, 178, 0.2);
   border-radius: 28px;
-  padding: 24px 22px 22px;
   margin: 0 var(--app-page-inset) 16px;
 }
 
@@ -49,19 +48,20 @@
   display: flex;
   align-items: center;
   gap: 16px;
+  padding: 28px 22px;
 }
 
 .mtonga__logo {
   display: block;
-  width: 56px;
-  height: 56px;
+  width: 40px;
+  height: 40px;
   flex-shrink: 0;
-  border-radius: 12px;
+  border-radius: 10px;
 }
 
 .mtonga__title {
   margin: 0;
-  font-size: 20px;
+  font-size: 14px;
   font-weight: 700;
   line-height: 1.2;
   color: white;

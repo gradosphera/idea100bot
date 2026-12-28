@@ -48,6 +48,8 @@
 .mtonga-search svg {
   flex-shrink: 0;
   color: var(--tg-fallback-hint);
+  width: 18px;
+  height: 18px;
 }
 
 .mtonga-search input {
@@ -226,6 +228,8 @@ html[data-theme='dark'] .mtonga-tab--active {
 .mtonga-sort-dropdown svg {
   flex-shrink: 0;
   color: var(--tg-fallback-hint);
+  width: 12px;
+  height: 8px;
 }
 
 .mtonga-sort-dropdown select {
