@@ -60,3 +60,15 @@ html[data-theme='dark'] {
   --tg-fallback-section-bg: #1e2228;
   color-scheme: dark;
 }
+
+/* Fallback для MAX где data-theme не устанавливается */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --tg-fallback-bg: #171b20 !important;
+    --tg-fallback-text: #f5f5f7 !important;
+    --tg-fallback-secondary-bg: #1e2228 !important;
+    --tg-fallback-section-bg: #1e2228 !important;
+    --tg-fallback-hint: #8e8e93 !important;
+    --tg-fallback-separator: rgba(255, 255, 255, 0.1) !important;
+  }
+}

@@ -205,6 +205,18 @@ html[data-theme='dark'] .nav-row:active {
   line-height: 1.6;
 }
 
+.terms-policy h2,
+.terms-policy h3,
+.terms-policy h4,
+.terms-policy h5,
+.terms-policy h6,
+.terms-policy p,
+.terms-policy section {
+  display: block;
+  margin-top: 24px;
+  margin-bottom: 12px;
+}
+
 .terms-policy__product {
   font-size: 14px;
   color: var(--tg-fallback-hint);

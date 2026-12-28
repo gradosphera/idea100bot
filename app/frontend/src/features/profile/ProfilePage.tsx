@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, Typography } from '@maxhub/max-ui'
+import { Typography } from '@maxhub/max-ui'
 import type { AuthResponse, SupabaseUser } from '../../supabase/types'
 import { TonWalletSection } from './TonWalletSection'
 import { Avatar } from '../../components/Avatar'
@@ -15,7 +15,6 @@ export function ProfilePage({
   experimentalFeaturesUnlocked?: boolean
   onStartGuideTour?: () => void
 }) {
-  const [sheet, setSheet] = useState<'experimental' | null>(null)
   const [termsOpen, setTermsOpen] = useState(false)
 
   if (termsOpen) {
@@ -37,16 +36,6 @@ export function ProfilePage({
           <Typography.Label className="profile__handle">@{user.username}</Typography.Label>
         )}
       </header>
-
-      {/* Показываем "Эксперименты" только в светлой теме */}
-      {document.documentElement.dataset.theme !== 'dark' && (
-        <section className="section-card">
-          <div className="nav-row" onClick={() => setSheet('experimental')}>
-            <span className="nav-row__label">Эксперименты</span>
-            <span className="nav-row__chevron">›</span>
-          </div>
-        </section>
-      )}
 
       <section className="section-card">
         <div className="nav-row" onClick={() => window.open('https://t.me/idea100app', '_blank')}>
@@ -85,18 +74,6 @@ export function ProfilePage({
           <span className="nav-row__chevron">›</span>
         </div>
       </section>
-
-      {sheet === 'experimental' && (
-        <div className="sheet-overlay" onClick={() => setSheet(null)}>
-          <div className="sheet" onClick={(e) => e.stopPropagation()}>
-            <Typography.Title style={{ margin: '0 0 12px', fontSize: '18px' }}>Эксперименты</Typography.Title>
-            <Typography.Label className="sheet__hint">Здесь будут экспериментальные функции</Typography.Label>
-            <Button className="sheet__close" onClick={() => setSheet(null)} size="large">
-              Закрыть
-            </Button>
-          </div>
-        </div>
-      )}
     </div>
   )
 }
@@ -113,31 +90,31 @@ function TermsScreen({ onClose }: { onClose: () => void }) {
         </div>
         <article className="terms-policy">
           <header>
-            <Typography.Label className="terms-policy__product">Идеи 100-летия — Градосфера</Typography.Label>
+            <Typography.Label className="terms-policy__product">Идеи 100-летия</Typography.Label>
             <Typography.Label className="terms-policy__updated">
               Последнее обновление: 21 декабря 2026 г.
             </Typography.Label>
           </header>
 
           <section>
-            <Typography.Title style={{ margin: '24px 0 8px', fontSize: '18px' }}>Общие положения</Typography.Title>
-            <Typography.Text>
-              Используя приложение «Идеи 100-летия — Градосфера», вы соглашаетесь с настоящими условиями.
+            <Typography.Title style={{ margin: '24px 0 8px', fontSize: '18px', display: 'block' }}>Общие положения</Typography.Title>
+            <Typography.Text style={{ display: 'block' }}>
+              Используя приложение «Идеи 100-летия», вы соглашаетесь с настоящими условиями.
               Если вы не согласны, пожалуйста, не используйте приложение.
             </Typography.Text>
           </section>
 
           <section>
-            <Typography.Title style={{ margin: '24px 0 8px', fontSize: '18px' }}>Контент</Typography.Title>
-            <Typography.Text>
+            <Typography.Title style={{ margin: '24px 0 8px', fontSize: '18px', display: 'block' }}>Контент</Typography.Title>
+            <Typography.Text style={{ display: 'block' }}>
               Пользователи могут публиковать предложения и сообщения об ошибках.
               Администрация оставляет за собой право удалять контент, нарушающий правила.
             </Typography.Text>
           </section>
 
           <section>
-            <Typography.Title style={{ margin: '24px 0 8px', fontSize: '18px' }}>Конфиденциальность</Typography.Title>
-            <Typography.Text>
+            <Typography.Title style={{ margin: '24px 0 8px', fontSize: '18px', display: 'block' }}>Конфиденциальность</Typography.Title>
+            <Typography.Text style={{ display: 'block' }}>
               Мы собираем только необходимые данные для работы приложения:
               идентификатор пользователя, имя и фото из Telegram или MAX.
               TON-адреса кошельков хранятся в зашифрованном виде.
@@ -145,8 +122,8 @@ function TermsScreen({ onClose }: { onClose: () => void }) {
           </section>
 
           <section>
-            <Typography.Title style={{ margin: '24px 0 8px', fontSize: '18px' }}>Контакты</Typography.Title>
-            <Typography.Text>
+            <Typography.Title style={{ margin: '24px 0 8px', fontSize: '18px', display: 'block' }}>Контакты</Typography.Title>
+            <Typography.Text style={{ display: 'block' }}>
               По вопросам обращайтесь в поддержку через Telegram.
             </Typography.Text>
           </section>

@@ -42,8 +42,29 @@
   box-shadow: 0 18px 44px rgba(26, 91, 178, 0.2);
   border-radius: 28px;
   padding: 24px 22px 22px;
-  color: white;
   margin: 0 var(--app-page-inset) 16px;
+}
+
+.mtonga__hero-inner {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.mtonga__logo {
+  display: block;
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  border-radius: 12px;
+}
+
+.mtonga__title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: white;
 }
 
 html[data-theme='dark'] .mtonga__hero {

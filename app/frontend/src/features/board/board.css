@@ -8,27 +8,6 @@
   -webkit-overflow-scrolling: touch;
 }
 
-/* Hero logo — 50% padding from image width (65.08mm ≈ 246px at 96dpi, 50% ≈ 123px) */
-.mtonga__logo-wrap {
-  display: flex;
-  justify-content: center;
-  padding-inline: 123px;
-  margin-bottom: 12px;
-}
-
-.mtonga__logo {
-  display: block;
-  width: 65.08mm;
-  height: auto;
-}
-
-.board__hero {
-  padding: 16px;
-  text-align: center;
-  background: radial-gradient(circle at 86% 12%, rgba(255,255,255,0.25), transparent 26%), #0098ea;
-  color: white;
-}
-
 .board__brand {
   max-width: 400px;
   margin: 0 auto;
@@ -164,6 +143,14 @@
 html[data-theme='dark'] .mtonga-tab--active {
   color: #ffffff;
   font-weight: 600;
+}
+
+/* Fallback for MAX where data-theme is not set */
+@media (prefers-color-scheme: dark) {
+  .mtonga-tab--active {
+    color: #ffffff !important;
+    font-weight: 600 !important;
+  }
 }
 
 .mtonga-tab--active::after {
@@ -392,6 +379,42 @@ html[data-theme='dark'] .mtonga-tab--active {
   display: block;
   image-rendering: -webkit-optimize-contrast;
   image-rendering: crisp-edges;
+}
+
+/* Dark theme — suggestion list & cards */
+html[data-theme='dark'] .suggestion-list {
+  background: #1c1c1e;
+}
+
+html[data-theme='dark'] .suggestion-card__title {
+  color: #f5f5f7;
+}
+
+html[data-theme='dark'] .suggestion-card__author {
+  color: #f5f5f7;
+}
+
+html[data-theme='dark'] .suggestion-card:active {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* Dark theme fallback via prefers-color-scheme */
+@media (prefers-color-scheme: dark) {
+  .suggestion-list {
+    background: #1c1c1e !important;
+  }
+
+  .suggestion-card__title {
+    color: #f5f5f7 !important;
+  }
+
+  .suggestion-card__author {
+    color: #f5f5f7 !important;
+  }
+
+  .suggestion-card:active {
+    background: rgba(255, 255, 255, 0.08) !important;
+  }
 }
 
 .board-state {
@@ -1091,6 +1114,10 @@ html[data-theme='dark'] .post-detail {
   background: #171b20;
 }
 
+html[data-theme='dark'] .post-detail__content h1 {
+  color: #f5f5f7;
+}
+
 html[data-theme='dark'] .post-detail__author {
   color: #8e8e93;
 }
@@ -1133,6 +1160,10 @@ html[data-theme='dark'] .comment-card__body {
 @media (prefers-color-scheme: dark) {
   .post-detail {
     background: #171b20 !important;
+  }
+
+  .post-detail__content h1 {
+    color: #f5f5f7 !important;
   }
 
   .post-detail__author {
