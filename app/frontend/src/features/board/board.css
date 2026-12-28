@@ -48,8 +48,6 @@
 .mtonga-search svg {
   flex-shrink: 0;
   color: var(--tg-fallback-hint);
-  image-rendering: -webkit-optimize-contrast;
-  image-rendering: crisp-edges;
 }
 
 .mtonga-search input {
@@ -377,8 +375,6 @@ html[data-theme='dark'] .mtonga-tab--active {
   flex-shrink: 0;
   color: var(--tg-fallback-hint);
   display: block;
-  image-rendering: -webkit-optimize-contrast;
-  image-rendering: crisp-edges;
 }
 
 /* Dark theme — suggestion list & cards */
