@@ -81,6 +81,7 @@ export function BoardWithDetail({
 
   useEffect(() => {
     if (active) {
+      console.log('[Board] loading, myIdeasMode:', myIdeasMode, 'userId:', user.user_id)
       loadInitiatives()
     }
   }, [active, track, sort, query, myIdeasMode, loadInitiatives])

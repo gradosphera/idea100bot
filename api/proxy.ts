@@ -111,10 +111,20 @@ export default {
     }
 
     // For POST/PUT/PATCH: strip all query params — Supabase REST doesn't accept them for mutations
-    // (body contains all data).
+    // (body contains all data). Supabase JS client adds select=* which causes 400.
     let fullTargetUrl = targetUrl
     if (method === 'POST' || method === 'PUT' || method === 'PATCH') {
+      fullTargetUrl = targetUrl
       console.log(`[proxy] ${method} ${tableParam} — stripping all query params for mutation`)
+    } else {
+      const searchParams = new URLSearchParams()
+      for (const [key, value] of url.searchParams.entries()) {
+        if (key !== 'table') {
+          searchParams.append(key, value)
+        }
+      }
+      const qs = searchParams.toString()
+      fullTargetUrl = qs ? `${targetUrl}?${qs}` : targetUrl
     }
 
     try {
