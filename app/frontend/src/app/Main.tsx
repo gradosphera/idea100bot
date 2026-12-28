@@ -36,7 +36,7 @@ export function Main({
     setCreating(true)
   }, [])
 
-  const handleCreated = useCallback(() => {
+  const handleCreated = useCallback((initiativeId: number) => {
     setCreating(false)
     haptic.notification('success')
   }, [])
@@ -69,6 +69,7 @@ export function Main({
             user={user}
             miniAppURL={miniAppURL}
             onCreate={handleCreate}
+            onCreated={handleCreated}
           />
         </section>
       </div>

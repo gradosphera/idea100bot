@@ -6,9 +6,11 @@ import { TelegramIcon } from '../../components/TelegramIcon'
 export const SuggestionCard = memo(function SuggestionCard({
   initiative,
   onOpen,
+  highlighted,
 }: {
   initiative: Initiative
   onOpen: (item: Initiative) => void
+  highlighted?: boolean
 }) {
   const date = new Intl.DateTimeFormat('ru-RU', {
     month: 'short',
@@ -45,10 +47,11 @@ export const SuggestionCard = memo(function SuggestionCard({
 
   return (
     <button
-      className="suggestion-card"
+      className={`suggestion-card${highlighted ? ' suggestion-card--highlighted' : ''}`}
       type="button"
       onClick={() => onOpen(initiative)}
       aria-label={titleText}
+      style={highlighted ? { animation: 'highlightPulse 2s ease-out' } : undefined}
     >
       {/* Mark badge */}
       <span

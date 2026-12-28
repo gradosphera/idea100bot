@@ -12,11 +12,13 @@ export function BoardWithDetail({
   user,
   miniAppURL,
   onCreate,
+  onCreated,
 }: {
   active: boolean
   user: AuthResponse
   miniAppURL: string
   onCreate: () => void
+  onCreated?: (initiativeId: number) => void
 }) {
   const [initiatives, setInitiatives] = useState<Initiative[]>([])
   const [total, setTotal] = useState(0)
@@ -31,6 +33,7 @@ export function BoardWithDetail({
   const [nextCursor, setNextCursor] = useState<string | undefined>()
   const [loadingMore, setLoadingMore] = useState(false)
   const boardRef = useRef<HTMLDivElement>(null)
+  const [highlightedId, setHighlightedId] = useState<number | null>(null)
 
   const loadInitiatives = useCallback(async (cursor?: string) => {
     try {
@@ -70,6 +73,13 @@ export function BoardWithDetail({
   }, [myIdeasMode, track, sort, query, user.user_id])
 
   useEffect(() => {
+    if (highlightedId) {
+      const timer = setTimeout(() => setHighlightedId(null), 3000)
+      return () => clearTimeout(timer)
+    }
+  }, [highlightedId])
+
+  useEffect(() => {
     if (active) {
       loadInitiatives()
     }
@@ -84,6 +94,12 @@ export function BoardWithDetail({
   const handleOpenCard = useCallback((initiative: Initiative) => {
     setSelectedId(initiative.id)
   }, [])
+
+  const handleCreated = useCallback((initiativeId: number) => {
+    setHighlightedId(initiativeId)
+    loadInitiatives()
+    onCreated?.(initiativeId)
+  }, [loadInitiatives, onCreated])
 
   const handleCloseDetail = useCallback(() => {
     setSelectedId(null)
@@ -268,6 +284,7 @@ export function BoardWithDetail({
                   key={initiative.id}
                   initiative={initiative}
                   onOpen={handleOpenCard}
+                  highlighted={initiative.id === highlightedId}
                 />
               ))}
             </div>

@@ -33,7 +33,7 @@ export function InitiativeWizard({
 }: {
   user: AuthResponse
   onClose: () => void
-  onCreated: () => void
+  onCreated: (initiativeId: number) => void
 }) {
   const [step, setStep] = useState(0)
   const [track, setTrack] = useState<InitiativeTrack | null>(null)
@@ -126,7 +126,7 @@ export function InitiativeWizard({
     closingConfirmation(false)
     try {
       const locationAudience = buildLocationAudience(location, audience)
-      await createInitiative(
+      const created = await createInitiative(
         {
           track: track as InitiativeTrack,
           title: title.trim(),
@@ -140,7 +140,7 @@ export function InitiativeWizard({
         [user.first_name, user.last_name || ''].filter(Boolean).join(' '),
       )
       haptic.notification('success')
-      onCreated()
+      onCreated(created.id)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Ошибка создания')
       haptic.notification('error')
