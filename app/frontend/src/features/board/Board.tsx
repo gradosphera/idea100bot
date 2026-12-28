@@ -95,7 +95,7 @@ export function BoardWithDetail({
     setSelectedId(initiative.id)
   }, [])
 
-  const handleCreated = useCallback((initiativeId: number) => {
+  const _handleCreated = useCallback((initiativeId: number) => {
     setHighlightedId(initiativeId)
     loadInitiatives()
     onCreated?.(initiativeId)

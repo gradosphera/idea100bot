@@ -33,7 +33,7 @@ export function InitiativeWizard({
 }: {
   user: AuthResponse
   onClose: () => void
-  onCreated: (initiativeId: number) => void
+  onCreated: (_initiativeId: number) => void
 }) {
   const [step, setStep] = useState(0)
   const [track, setTrack] = useState<InitiativeTrack | null>(null)

@@ -68,11 +68,6 @@ export const SuggestionCard = memo(function SuggestionCard({
           ⏳ На модерации
         </span>
       )}
-      {initiative.moderator_status === 'rejected' && (
-        <span className="suggestion-card__mod-badge" style={{ backgroundColor: '#ffebee', color: '#c62828' }}>
-          ❌ Отклонена
-        </span>
-      )}
 
       {/* Content */}
       <span className="suggestion-card__content">
