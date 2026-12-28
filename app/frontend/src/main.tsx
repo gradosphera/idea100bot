@@ -63,42 +63,58 @@ async function init() {
         </MaxUI>,
       )
     })
-  } else {
-    // Авторизуемся через Supabase Edge Function
-    const p = platform === 'web' ? 'telegram' : platform
-    postInit(initData, p)
-      .then((authResult) => {
-        void import('./app/App').then((appModule) => {
-          const { App } = appModule
-          root.render(
-            <MaxUI>
-              <TonConnectUIProvider>
-                <App session={authResult} />
-              </TonConnectUIProvider>
-            </MaxUI>,
-          )
-        })
-      })
-      .catch((error) => {
-        console.error('Failed to initialize:', error)
-        const errorMsg = error instanceof Error ? error.message : String(error)
-        root.render(
-          <MaxUI>
-            <main style={{ padding: '20px', textAlign: 'center' }}>
-              <h2>⚠️ Ошибка загрузки</h2>
-              <p>Не удалось авторизоваться.</p>
-              <details style={{ textAlign: 'left', fontSize: '12px', marginTop: '10px' }}>
-                <summary>Детали</summary>
-                <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>{errorMsg}</pre>
-              </details>
-              <button type="button" onClick={() => window.location.reload()} style={{ marginTop: '15px' }}>
-                Перезагрузить
-              </button>
-            </main>
-          </MaxUI>,
-        )
-      })
+    return
+  }
+
+  // Авторизуемся через Supabase Edge Function с таймаутом
+  const authPromise = postInit(initData, platform === 'web' ? 'telegram' : platform)
+
+  try {
+    const authResult = await Promise.race([
+      authPromise,
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('Таймаут авторизации (3 сек)')), 3000),
+      ),
+    ])
+
+    void import('./app/App').then((appModule) => {
+      const { App } = appModule
+      root.render(
+        <MaxUI>
+          <TonConnectUIProvider>
+            <App session={authResult} />
+          </TonConnectUIProvider>
+        </MaxUI>,
+      )
+    })
+  } catch (error) {
+    // При таймауте авторизации показываем EntryScreen
+    console.warn('[init] auth timeout, falling back to EntryScreen:', error)
+    void import('./features/entry/EntryScreen').then(({ EntryScreen }) => {
+      root.render(
+        <MaxUI>
+          <TonConnectUIProvider>
+            <EntryScreen />
+          </TonConnectUIProvider>
+        </MaxUI>,
+      )
+    })
   }
 }
 
-init()
+// Запускаем инициализацию с таймаутом — если SDK не загрузился за 5 секунд,
+// показываем EntryScreen как fallback (черный экран вместо зависания)
+const initTimeout = setTimeout(() => {
+  console.warn('[init] global timeout — rendering EntryScreen fallback')
+  void import('./features/entry/EntryScreen').then(({ EntryScreen }) => {
+    root.render(
+      <MaxUI>
+        <TonConnectUIProvider>
+          <EntryScreen />
+        </TonConnectUIProvider>
+      </MaxUI>,
+    )
+  })
+}, 5000)
+
+init().then(() => clearTimeout(initTimeout)).catch(() => clearTimeout(initTimeout))

@@ -484,11 +484,30 @@ export async function getPlatformAsync(): Promise<Platform> {
     return syncPlatform
   }
 
-  if (_platformPromise) {
+  // Если web, но window.WebApp существует — ждём загрузки MAX SDK
+  if (window.WebApp) {
+    if (!_platformPromise) {
+      _platformPromise = new Promise<Platform>((resolve) => {
+        let attempts = 0
+        const maxAttempts = 40 // 2 секунды максимум (Android может грузиться дольше)
+        const check = () => {
+          const p = detectPlatform()
+          if (p !== 'web' || attempts >= maxAttempts) {
+            _cachedPlatform = p
+            resolve(p)
+          } else {
+            attempts++
+            setTimeout(check, 50)
+          }
+        }
+        setTimeout(check, 50)
+      })
+    }
     return _platformPromise
   }
 
-  return getPlatform() // fallback
+  _cachedPlatform = 'web'
+  return 'web'
 }
 
 export function ready(): void {
