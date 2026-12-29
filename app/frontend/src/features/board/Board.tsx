@@ -5,7 +5,6 @@ import type { InitiativeTrack } from '../../config/tracks'
 import { SuggestionCard } from './SuggestionCard'
 import { InitiativeDetail } from './InitiativeDetail'
 import { TelegramIcon } from '../../components/TelegramIcon'
-import './board.css'
 
 export function BoardWithDetail({
   active,
@@ -121,9 +120,12 @@ export function BoardWithDetail({
   useEffect(() => {
     if (active) {
       requestInProgress.current = false
+      initiativesRef.current = []
+      setInitiatives([])
+      setOffset(undefined)
       loadInitiatives()
     }
-  }, [active])
+  }, [active, track, myIdeasMode, sort, query])
 
   const loadMore = useCallback(() => {
     if (offsetRef.current !== undefined && !pageLoading.current && !requestInProgress.current) {
