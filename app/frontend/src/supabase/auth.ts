@@ -37,7 +37,7 @@ function maxRedirectAuth(
   initData: string,
   platform: 'telegram' | 'max',
 ): Promise<AuthResponse> {
-  return new Promise((resolve, reject) => {
+  return new Promise((_, reject) => {
     const addLog = getAddLog()
     const anyWindow = window as any
     const webApp = anyWindow.WebApp
