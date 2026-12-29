@@ -1,16 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 
 const LOADING_TIMEOUT_MS = 30_000
-const MAX_LOG_ENTRIES = 15
 
 interface LogEntry {
   time: string
   level: 'info' | 'warn' | 'error' | 'step'
   message: string
-}
-
-function getTimestamp(): string {
-  return new Date().toLocaleTimeString('ru-RU', { hour12: false })
 }
 
 export function LoadingScreen({
@@ -28,18 +23,6 @@ export function LoadingScreen({
     const timer = setTimeout(() => setTimedOut(true), timeout)
     return () => clearTimeout(timer)
   }, [timeout])
-
-  const addLog = (level: LogEntry['level'], message: string) => {
-    const entry: LogEntry = { time: getTimestamp(), level, message }
-    setLogEntries((prev) => {
-      const next = [...prev, entry]
-      if (next.length > MAX_LOG_ENTRIES) {
-        return next.slice(next.length - MAX_LOG_ENTRIES)
-      }
-      return next
-    })
-    onLog?.(entry)
-  }
 
   useEffect(() => {
     if (terminalRef.current) {
