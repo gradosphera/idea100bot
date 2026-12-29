@@ -3,8 +3,6 @@ import type { AuthResponse } from './types'
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || ''
 const supabaseProxyUrl = import.meta.env.VITE_SUPABASE_PROXY_URL || ''
 
-const AUTH_TIMEOUT_MS = 60000
-
 // Получаем addLog из window (устанавливается debugTerminal.ts)
 function getAddLog() {
   return (window as any).__debugTerminal_addLog
