@@ -12,10 +12,35 @@ import { getPlatformAsync, getInitDataRaw, ready, expand } from './platform/plat
 import { LoadingScreen } from './components/LoadingScreen'
 import { addLog } from './debugTerminal'
 
-const supabaseProxyUrl = import.meta.env.VITE_SUPABASE_PROXY_URL || ''
-
 // Основной root
 const root = createRoot(document.getElementById('root')!)
+
+const supabaseProxyUrl = import.meta.env.VITE_SUPABASE_PROXY_URL || ''
+
+let authResolved = false
+
+// Слушаем postMessage от Worker
+window.addEventListener('message', (event) => {
+  if (authResolved) return
+
+  const data = event.data
+  if (data?.type === 'auth_result') {
+    authResolved = true
+    const authResult: AuthResponse = data.data
+    addLog('step', `[auth] received via postMessage: user_id=${authResult.user_id}`)
+
+    void import('./app/App').then(({ App }) => {
+      addLog('step', '[render] switching to App')
+      root.render(
+        <MaxUI>
+          <TonConnectUIProvider>
+            <App session={authResult} />
+          </TonConnectUIProvider>
+        </MaxUI>,
+      )
+    })
+  }
+})
 
 // MAX SDK загружается синхронно из CDN (max-web-app.js)
 async function init() {
@@ -171,18 +196,6 @@ async function init() {
       )
     })
   }
-
-  // Показываем EntryScreen с инструкцией
-  addLog('info', '[auth] showing EntryScreen — user will be redirected')
-  void import('./features/entry/EntryScreen').then(({ EntryScreen }) => {
-    root.render(
-      <MaxUI>
-        <TonConnectUIProvider>
-          <EntryScreen />
-        </TonConnectUIProvider>
-      </MaxUI>,
-    )
-  })
 }
 
 // Fallback на случай если SDK не загрузился — через 120 секунд показываем EntryScreen

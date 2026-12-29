@@ -120,15 +120,33 @@ export default {
           })
         }
 
-        // If callback URL provided, redirect back to mini-app with auth result
+        // If callback URL provided, return HTML page with postMessage
         if (callback) {
           try {
             const callbackUrl = new URL(callback)
             callbackUrl.searchParams.set('auth_result', text)
-            return new Response(null, {
-              status: 302,
+            const callbackUrlStr = callbackUrl.toString()
+
+            // Return HTML page that sends result to opener via postMessage
+            return new Response(`<!DOCTYPE html>
+<html>
+<head><title>Authenticating...</title></head>
+<body>
+<script>
+  const result = ${text};
+  if (window.opener) {
+    window.opener.postMessage({ type: 'auth_result', data: result }, '*');
+    window.close();
+  } else {
+    // Fallback: redirect to callback URL
+    window.location.href = '${callbackUrlStr}';
+  }
+<\/script>
+</body>
+</html>`, {
+              status: 200,
               headers: {
-                'Location': callbackUrl.toString(),
+                'Content-Type': 'text/html',
                 'access-control-allow-origin': '*',
               },
             })
