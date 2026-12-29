@@ -78,6 +78,81 @@ export default {
       }
     }
 
+    // Auth miniapp endpoint: /api/auth-miniapp?initData=...&platform=...&callback=...
+    // Used by MAX WebView where fetch/XHR are blocked
+    if (url.pathname === '/api/auth-miniapp' && request.method === 'GET') {
+      try {
+        const initData = url.searchParams.get('initData')
+        const platform = url.searchParams.get('platform') || 'max'
+        const callback = url.searchParams.get('callback')
+
+        if (!initData) {
+          return new Response(JSON.stringify({ error: 'Missing initData parameter' }), {
+            status: 400,
+            headers: { 'Content-Type': 'application/json', 'access-control-allow-origin': '*' },
+          })
+        }
+
+        console.log('[auth-miniapp] platform:', platform, 'initDataLen:', initData.length)
+
+        // Call Supabase auth-miniapp function server-side (no CORS issues)
+        const authUrl = `${SUPABASE_URL}/functions/v1/auth-miniapp`
+        const response = await fetch(authUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': SUPABASE_ANON,
+            'Authorization': `Bearer ${SUPABASE_ANON}`,
+          },
+          body: JSON.stringify({ initData, platform }),
+        })
+
+        const text = await response.text()
+        console.log('[auth-miniapp] status:', response.status, 'body:', text.substring(0, 500))
+
+        if (!response.ok) {
+          return new Response(text, {
+            status: response.status,
+            headers: {
+              'Content-Type': 'application/json',
+              'access-control-allow-origin': '*',
+            },
+          })
+        }
+
+        // If callback URL provided, redirect back to mini-app with auth result
+        if (callback) {
+          try {
+            const callbackUrl = new URL(callback)
+            callbackUrl.searchParams.set('auth_result', text)
+            return new Response(null, {
+              status: 302,
+              headers: {
+                'Location': callbackUrl.toString(),
+                'access-control-allow-origin': '*',
+              },
+            })
+          } catch (err) {
+            console.error('[auth-miniapp] callback redirect failed:', err)
+          }
+        }
+
+        return new Response(text, {
+          status: 200,
+          headers: {
+            'Content-Type': 'application/json',
+            'access-control-allow-origin': '*',
+          },
+        })
+      } catch (error: any) {
+        console.error('[auth-miniapp] error:', error.message)
+        return new Response(
+          JSON.stringify({ error: `Internal error: ${error.message}` }),
+          { status: 500, headers: { 'Content-Type': 'application/json', 'access-control-allow-origin': '*' } }
+        )
+      }
+    }
+
     if (!tableParam) {
       return new Response(
         JSON.stringify({ error: 'Missing table parameter' }),

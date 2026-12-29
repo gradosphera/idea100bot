@@ -8,6 +8,27 @@ function getAddLog() {
 }
 
 /**
+ * Проверяет, есть ли в URL auth_result от redirect auth.
+ * Возвращает AuthResponse если есть, иначе null.
+ */
+function getAuthResultFromUrl(): AuthResponse | null {
+  const addLog = getAddLog()
+  try {
+    const urlParams = new URLSearchParams(window.location.search)
+    const authResultParam = urlParams.get('auth_result')
+    if (authResultParam) {
+      addLog?.('info', '[url] auth_result found, parsing...')
+      const result = JSON.parse(authResultParam)
+      addLog?.('step', `[url] auth success: user_id=${result.user_id}`)
+      return result
+    }
+  } catch (err: any) {
+    addLog?.('error', `[url] failed to parse auth_result: ${err?.message || String(err)}`)
+  }
+  return null
+}
+
+/**
  * MAX WebView полностью изолирован — fetch/XHR заблокированы.
  * MAX SDK transport не имеет HTTP API — только event-based API.
  * Используем openLink для перенаправления на Cloudflare Worker.
@@ -16,15 +37,16 @@ function maxRedirectAuth(
   initData: string,
   platform: 'telegram' | 'max',
 ): Promise<AuthResponse> {
-  return new Promise((_, reject) => {
+  return new Promise((resolve, reject) => {
     const addLog = getAddLog()
     const anyWindow = window as any
     const webApp = anyWindow.WebApp
 
     addLog?.('info', '[maxRedirect] starting redirect auth...')
 
-    // Build redirect URL
-    const redirectUrl = `${supabaseProxyUrl}/api/auth-miniapp?initData=${encodeURIComponent(initData)}&platform=${platform}`
+    // Build redirect URL with callback
+    const currentUrl = window.location.href.split('#')[0]
+    const redirectUrl = `${supabaseProxyUrl}/api/auth-miniapp?initData=${encodeURIComponent(initData)}&platform=${platform}&callback=${encodeURIComponent(currentUrl)}`
     addLog?.('info', `[maxRedirect] redirecting to: ${redirectUrl}`)
 
     // Try openLink first
@@ -37,12 +59,17 @@ function maxRedirectAuth(
         if (result && typeof (result as any).then === 'function') {
           ;(result as Promise<boolean>).then((opened: boolean) => {
             addLog?.('info', `[maxRedirect] openLink result: ${opened}`)
+            if (!opened) {
+              reject(new Error('openLink failed'))
+            }
           }).catch((err: any) => {
             addLog?.('error', `[maxRedirect] openLink error: ${err?.message || String(err)}`)
+            reject(err)
           })
         }
       } catch (err: any) {
         addLog?.('error', `[maxRedirect] openLink error: ${err?.message || String(err)}`)
+        reject(err)
       }
       return
     }
@@ -56,10 +83,12 @@ function maxRedirectAuth(
         if (result && typeof (result as any).then === 'function') {
           ;(result as Promise<void>).catch((err: any) => {
             addLog?.('error', `[maxRedirect] openMaxLink error: ${err?.message || String(err)}`)
+            reject(err)
           })
         }
       } catch (err: any) {
         addLog?.('error', `[maxRedirect] openMaxLink error: ${err?.message || String(err)}`)
+        reject(err)
       }
       return
     }
@@ -107,11 +136,9 @@ async function redirectAuth(body: string): Promise<{ ok: boolean; status: number
   const { initData, platform } = bodyObj
 
   try {
-    await maxRedirectAuth(initData, platform)
-    addLog?.('info', '[redirectAuth] redirect succeeded')
-    // Return mock success — Worker will handle auth and redirect back
-    // For now, we need the Worker to return auth result
-    throw new Error('Redirect auth requires Cloudflare Worker endpoint /api/auth-miniapp')
+    const result = await maxRedirectAuth(initData, platform)
+    addLog?.('info', `[redirectAuth] success, user_id: ${result.user_id}`)
+    return { ok: true, status: 200, text: JSON.stringify(result) }
   } catch (err: any) {
     addLog?.('error', `[redirectAuth] failed: ${err?.message || String(err)}`)
     throw err
@@ -144,6 +171,14 @@ export async function postInit(
   platform: 'telegram' | 'max',
 ): Promise<AuthResponse> {
   const addLog = getAddLog()
+
+  // First check if we got auth_result from redirect callback
+  const cachedResult = getAuthResultFromUrl()
+  if (cachedResult) {
+    addLog?.('info', '[postInit] using cached auth_result from URL')
+    return cachedResult
+  }
+
   addLog?.('info', `[postInit] platform: ${platform}, initDataLen: ${initData.length}`)
   addLog?.('info', `[postInit] supabaseUrl: ${supabaseUrl || '(empty)'}`)
   addLog?.('info', `[postInit] proxyUrl: ${supabaseProxyUrl || '(empty)'}`)
