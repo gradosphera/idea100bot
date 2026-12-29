@@ -3,7 +3,8 @@ import type { AuthResponse } from './types'
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || ''
 const supabaseProxyUrl = import.meta.env.VITE_SUPABASE_PROXY_URL || ''
 
-const AUTH_TIMEOUT_MS = 30000
+const AUTH_TIMEOUT_MS = 60000
+const AUTH_RETRY_DELAY_MS = 1000
 
 /**
  * Forwards auth-miniapp request through the Cloudflare Worker proxy.
@@ -81,6 +82,20 @@ export async function postInit(
 
   try {
     return await tryAuth(endpoint, initData, platform, controller.signal)
+  } catch (error: any) {
+    // Retry once on Android if aborted (common WebView issue)
+    if (error?.name === 'AbortError' || error?.message?.includes('signal is aborted')) {
+      console.warn('[auth] request aborted, retrying once...')
+      const controller2 = new AbortController()
+      const timeoutId2 = setTimeout(() => controller2.abort(), AUTH_TIMEOUT_MS)
+      try {
+        await new Promise(r => setTimeout(r, AUTH_RETRY_DELAY_MS))
+        return await tryAuth(endpoint, initData, platform, controller2.signal)
+      } finally {
+        clearTimeout(timeoutId2)
+      }
+    }
+    throw error
   } finally {
     clearTimeout(timeoutId)
   }
