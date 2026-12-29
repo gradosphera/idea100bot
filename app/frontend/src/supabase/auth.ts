@@ -8,11 +8,10 @@ function getAddLog() {
 }
 
 /**
- * Выполняет POST-запрос через XMLHttpRequest.
- * MAX WebView блокирует fetch/XHR к сторонним доменам, но XHR с
- * правильными настройками может работать.
+ * Выполняет HTTP запрос через MAX SDK transport.webviewBridge.
+ * MAX WebView блокирует fetch/XHR — только нативный мост работает.
  */
-function xhrRequest(
+function maxBridgeRequest(
   url: string,
   body: string,
   timeoutMs: number,
@@ -20,44 +19,111 @@ function xhrRequest(
 ): Promise<{ ok: boolean; status: number; text: string }> {
   return new Promise((resolve, reject) => {
     const addLog = getAddLog()
-    addLog?.('info', `[xhr] ${label} start: ${url}`)
+    const anyWindow = window as any
+    const webApp = anyWindow.WebApp
+    const transport = webApp?.transport
 
-    const xhr = new XMLHttpRequest()
+    addLog?.('info', `[maxBridge] ${label} start: ${url}`)
+    addLog?.('info', `[maxBridge] ${label} transport type: ${typeof transport}`)
+    addLog?.('info', `[maxBridge] ${label} transport keys: ${Object.keys(transport || {}).join(', ')}`)
 
-    xhr.open('POST', url, true)
-    xhr.setRequestHeader('Content-Type', 'application/json')
-    xhr.timeout = timeoutMs
+    if (!transport) {
+      addLog?.('error', `[maxBridge] ${label} no transport`)
+      reject(new Error('No transport'))
+      return
+    }
 
-    xhr.onreadystatechange = function () {
-      if (xhr.readyState === 4) {
-        addLog?.('info', `[xhr] ${label} readyState=4, status: ${xhr.status}`)
-        const respText = xhr.responseText || ''
-        addLog?.('info', `[xhr] ${label} bodyLen: ${respText.length}`)
-        resolve({
-          ok: xhr.status >= 200 && xhr.status < 300,
-          status: xhr.status,
-          text: respText,
-        })
+    // Try different transport methods
+    const methods = ['webviewBridge', 'messageCallback', 'sendEvent', 'call', 'invoke', 'request']
+    let methodIndex = 0
+
+    function tryNextMethod() {
+      if (methodIndex >= methods.length) {
+        addLog?.('error', `[maxBridge] ${label} no working method found`)
+        reject(new Error('No working transport method'))
+        return
+      }
+
+      const methodName = methods[methodIndex]
+      methodIndex++
+
+      const method = (transport as any)[methodName]
+      if (typeof method !== 'function') {
+        addLog?.('info', `[maxBridge] ${label} ${methodName} is not a function`)
+        tryNextMethod()
+        return
+      }
+
+      addLog?.('info', `[maxBridge] ${label} trying transport.${methodName}...`)
+
+      // Set up response listener before calling
+      const listenerKey = `maxbridge_${Date.now()}_${Math.random().toString(36).slice(2)}`
+
+      // Try to set up onmessage/onmessageerror on transport
+      // MAX SDK bridge typically uses postMessage pattern
+      const origOnMessage = anyWindow.onmessage
+      let bridgeResolved = false
+
+      const handleMessage = (event: MessageEvent) => {
+        if (bridgeResolved) return
+        const data = event.data
+        if (typeof data === 'object' && data !== null) {
+          // Check if this is our bridge response
+          if (data.__maxBridge === listenerKey || data.type === listenerKey || data.method === methodName) {
+            bridgeResolved = true
+            addLog?.('info', `[maxBridge] ${label} ${methodName} response:`, JSON.stringify(data).substring(0, 500))
+            const text = typeof data === 'string' ? data : JSON.stringify(data)
+            resolve({ ok: true, status: 200, text })
+            anyWindow.removeEventListener('message', handleMessage)
+            clearTimeout(timeoutTimer)
+          }
+        }
+      }
+
+      anyWindow.addEventListener('message', handleMessage)
+
+      // Call the method
+      try {
+        // Try different argument patterns
+        const callPatterns = [
+          // Pattern 1: { method: 'POST', url, data, headers }
+          { method: 'POST', url, data: body, headers: { 'Content-Type': 'application/json' }, __maxBridge: listenerKey },
+          // Pattern 2: { action: 'http', url, method, body, headers }
+          { action: 'http', url, method: 'POST', body, headers: { 'Content-Type': 'application/json' }, __maxBridge: listenerKey },
+          // Pattern 3: { type: 'fetch', url, method, data }
+          { type: 'fetch', url, method: 'POST', data: body, __maxBridge: listenerKey },
+          // Pattern 4: simple string URL
+          url,
+          // Pattern 5: { url, method: 'POST', body }
+          { url, method: 'POST', body },
+        ]
+
+        const args = callPatterns[methodIndex % callPatterns.length]
+        method.call(transport, args)
+      } catch (err: any) {
+        addLog?.('error', `[maxBridge] ${label} ${methodName} call failed: ${err?.message || String(err)}`)
+        tryNextMethod()
       }
     }
 
-    xhr.ontimeout = function () {
-      addLog?.('error', `[xhr] ${label} timeout after ${timeoutMs}ms`)
-      reject(new Error(`${label} timeout after ${timeoutMs}ms`))
-    }
+    tryNextMethod()
 
-    xhr.onerror = function () {
-      addLog?.('error', `[xhr] ${label} network error`)
-      reject(new Error(`${label} network error`))
-    }
-
-    xhr.send(body)
+    // Timeout
+    const timeoutTimer = setTimeout(() => {
+      if (!bridgeResolved) {
+        addLog?.('error', `[maxBridge] ${label} timeout after ${timeoutMs}ms`)
+        try {
+          anyWindow.removeEventListener('message', handleMessage)
+        } catch {}
+        reject(new Error(`${label} timeout after ${timeoutMs}ms`))
+      }
+    }, timeoutMs)
   })
 }
 
 /**
  * Forwards auth-miniapp request through the Cloudflare Worker proxy.
- * Uses XMLHttpRequest because MAX WebView blocks fetch response body reading.
+ * Uses MAX SDK transport bridge because MAX WebView blocks all HTTP.
  */
 async function proxyAuthFetch(endpoint: string, body: string): Promise<{ ok: boolean; status: number; text: string }> {
   const addLog = getAddLog()
@@ -68,8 +134,8 @@ async function proxyAuthFetch(endpoint: string, body: string): Promise<{ ok: boo
   addLog?.('info', `[proxyAuthFetch] endpoint: ${endpoint}`)
 
   if (!supabaseProxyUrl) {
-    addLog?.('info', '[proxyAuthFetch] no proxy — XHR direct')
-    return xhrRequest(endpoint, body, 60000, 'direct')
+    addLog?.('info', '[proxyAuthFetch] no proxy — bridge direct')
+    return maxBridgeRequest(endpoint, body, 60000, 'direct')
   }
 
   const proxyBaseUrl = supabaseProxyUrl.replace(/\/+$/, '')
@@ -78,13 +144,13 @@ async function proxyAuthFetch(endpoint: string, body: string): Promise<{ ok: boo
   addLog?.('info', `[proxyAuthFetch] proxy enabled: ${proxyUrl}`)
 
   try {
-    return await xhrRequest(proxyUrl, body, 60000, 'proxy')
+    return await maxBridgeRequest(proxyUrl, body, 60000, 'proxy')
   } catch (err: any) {
     const msg = err?.message || ''
     addLog?.('error', `[proxyAuthFetch] proxy error: ${msg}`)
-    if (msg.includes('timeout') || msg.includes('network')) {
+    if (msg.includes('timeout') || msg.includes('No transport') || msg.includes('No working')) {
       addLog?.('warn', '[proxyAuthFetch] falling back to direct')
-      return xhrRequest(endpoint, body, 60000, 'direct')
+      return maxBridgeRequest(endpoint, body, 60000, 'direct')
     }
     throw err
   }
