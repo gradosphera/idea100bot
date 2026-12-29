@@ -9,104 +9,26 @@ function getAddLog() {
 }
 
 /**
- * Выполняет POST-запрос через MAX SDK API (если доступен).
- * MAX WebView блокирует fetch/XHR к сторонним доменам.
- * MAX SDK имеет встроенный HTTP клиент.
- */
-async function maxHttpFetch(url: string, body: string): Promise<{ ok: boolean; status: number; text: string }> {
-  const addLog = getAddLog()
-  addLog?.('info', '[maxHttp] trying MAX SDK API...')
-
-  // MAX SDK API: window.max.http.post или window.MaxSDK.httpRequest
-  // Пробуем несколько вариантов
-  const maxSdk = (window as any).max || (window as any).MaxSDK || (window as any).WebApp
-
-  // Вариант 1: window.max.http.post
-  if (maxSdk?.http?.post) {
-    addLog?.('info', '[maxHttp] using window.max.http.post')
-    const result = await maxSdk.http.post(url, {
-      headers: { 'Content-Type': 'application/json' },
-      body,
-    })
-    addLog?.('info', `[maxHttp] result: ok=${result.ok}, status=${result.status}, bodyLen=${(result.text || '').length}`)
-    return { ok: result.ok, status: result.status, text: result.text || '' }
-  }
-
-  // Вариант 2: window.max.request
-  if (maxSdk?.request) {
-    addLog?.('info', '[maxHttp] using window.max.request')
-    const result = await maxSdk.request({
-      url,
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body,
-    })
-    addLog?.('info', `[maxHttp] result: ok=${result.ok}, status=${result.status}, bodyLen=${(result.text || '').length}`)
-    return { ok: result.ok, status: result.status, text: result.text || '' }
-  }
-
-  addLog?.('error', '[maxHttp] no MAX SDK HTTP API found')
-  throw new Error('MAX SDK HTTP API not available')
-}
-
-/**
  * Forwards auth-miniapp request through the Cloudflare Worker proxy.
- * Tries MAX SDK HTTP API first (for MAX WebView compatibility),
- * falls back to fetch for other platforms.
+ * Uses fetch for cross-origin requests.
  */
 async function proxyAuthFetch(endpoint: string, body: string): Promise<{ ok: boolean; status: number; text: string }> {
   const addLog = getAddLog()
+  const anyWindow = window as any
+
   addLog?.('info', `[proxyAuthFetch] start`)
   addLog?.('info', `[proxyAuthFetch] supabaseUrl: ${supabaseUrl || '(empty)'}`)
   addLog?.('info', `[proxyAuthFetch] proxyUrl: ${supabaseProxyUrl || '(empty)'}`)
   addLog?.('info', `[proxyAuthFetch] endpoint: ${endpoint}`)
 
-  async function doFetch(url: string, label: string): Promise<{ ok: boolean; status: number; text: string }> {
-    addLog?.('info', `[proxyAuthFetch] ${label} fetch start...`)
-
-    // Try MAX SDK HTTP API first (MAX WebView blocks fetch/XHR)
-    const anyWindow = window as any
-    if (anyWindow.max || anyWindow.MaxSDK) {
-      try {
-        return await maxHttpFetch(url, body)
-      } catch (err: any) {
-        addLog?.('warn', `[proxyAuthFetch] ${label} MAX SDK failed: ${err?.message || String(err)}, falling back to fetch`)
-      }
-    }
-
-    // Fallback to fetch (works in Telegram/regular browsers)
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body,
-      credentials: 'omit',
-      mode: 'cors',
-      cache: 'no-store',
-    })
-    addLog?.('info', `[proxyAuthFetch] ${label} response status: ${res.status}`)
-
-    let text: string
-    try {
-      const json = await res.json()
-      text = JSON.stringify(json)
-      addLog?.('info', `[proxyAuthFetch] ${label} json() ok, bodyLen: ${text.length}`)
-    } catch (err: any) {
-      addLog?.('error', `[proxyAuthFetch] ${label} json() failed: ${err?.message || String(err)}`)
-      try {
-        text = await res.text()
-        addLog?.('info', `[proxyAuthFetch] ${label} text() ok, bodyLen: ${text.length}`)
-      } catch (err2: any) {
-        addLog?.('error', `[proxyAuthFetch] ${label} text() failed: ${err2?.message || String(err2)}`)
-        throw new Error(`Cannot read ${label} response body: ${err?.message || 'unknown'}`)
-      }
-    }
-
-    return { ok: res.ok, status: res.status, text }
-  }
+  // Log available MAX SDK methods
+  addLog?.('info', `[proxyAuthFetch] window.WebApp keys: ${Object.keys(anyWindow.WebApp || {}).join(', ')}`)
+  addLog?.('info', `[proxyAuthFetch] window.max: ${anyWindow.max ? 'exists' : 'undefined'}`)
+  addLog?.('info', `[proxyAuthFetch] window.MaxSDK: ${anyWindow.MaxSDK ? 'exists' : 'undefined'}`)
 
   if (!supabaseProxyUrl) {
-    addLog?.('info', '[proxyAuthFetch] no proxy — direct')
-    return doFetch(endpoint, 'direct')
+    addLog?.('info', '[proxyAuthFetch] no proxy — direct fetch')
+    return doFetch(endpoint, body, 'direct')
   }
 
   const proxyBaseUrl = supabaseProxyUrl.replace(/\/+$/, '')
@@ -115,16 +37,72 @@ async function proxyAuthFetch(endpoint: string, body: string): Promise<{ ok: boo
   addLog?.('info', `[proxyAuthFetch] proxy enabled: ${proxyUrl}`)
 
   try {
-    return await doFetch(proxyUrl, 'proxy')
+    return await doFetch(proxyUrl, body, 'proxy')
   } catch (err: any) {
     const msg = err?.message || ''
     addLog?.('error', `[proxyAuthFetch] proxy error: ${msg}`)
     if (msg.includes('failed to fetch') || msg.includes('NetworkError') || msg.includes('network')) {
       addLog?.('warn', '[proxyAuthFetch] falling back to direct')
-      return doFetch(endpoint, 'direct')
+      return doFetch(endpoint, body, 'direct')
     }
     throw err
   }
+}
+
+async function doFetch(url: string, body: string, label: string): Promise<{ ok: boolean; status: number; text: string }> {
+  const addLog = getAddLog()
+  const anyWindow = window as any
+  addLog?.('info', `[proxyAuthFetch] ${label} fetch start...`)
+
+  // Try MAX SDK request API first
+  const maxSdk = anyWindow.max || anyWindow.MaxSDK
+  if (maxSdk) {
+    addLog?.('info', `[proxyAuthFetch] ${label} MAX SDK found, keys: ${Object.keys(maxSdk).join(', ')}`)
+
+    // Try maxSdk.http, maxSdk.request, maxSdk.network, etc.
+    for (const key of ['http', 'request', 'network', 'ajax', 'fetch']) {
+      if (maxSdk[key]) {
+        addLog?.('info', `[proxyAuthFetch] ${label} trying maxSdk.${key}...`)
+        try {
+          const result = await maxSdk[key](url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body })
+          const text = typeof result === 'string' ? result : JSON.stringify(result)
+          addLog?.('info', `[proxyAuthFetch] ${label} maxSdk.${key} ok, bodyLen: ${text.length}`)
+          return { ok: (result as any).ok || result?.status === 200, status: (result as any).status || 200, text }
+        } catch (err: any) {
+          addLog?.('warn', `[proxyAuthFetch] ${label} maxSdk.${key} failed: ${err?.message || String(err)}`)
+        }
+      }
+    }
+  }
+
+  // Fallback to fetch
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body,
+    credentials: 'omit',
+    mode: 'cors',
+    cache: 'no-store',
+  })
+  addLog?.('info', `[proxyAuthFetch] ${label} fetch status: ${res.status}`)
+
+  let text: string
+  try {
+    const json = await res.json()
+    text = JSON.stringify(json)
+    addLog?.('info', `[proxyAuthFetch] ${label} json() ok, bodyLen: ${text.length}`)
+  } catch (err: any) {
+    addLog?.('error', `[proxyAuthFetch] ${label} json() failed: ${err?.message || String(err)}`)
+    try {
+      text = await res.text()
+      addLog?.('info', `[proxyAuthFetch] ${label} text() ok, bodyLen: ${text.length}`)
+    } catch (err2: any) {
+      addLog?.('error', `[proxyAuthFetch] ${label} text() failed: ${err2?.message || String(err2)}`)
+      throw new Error(`Cannot read ${label} response body: ${err?.message || 'unknown'}`)
+    }
+  }
+
+  return { ok: res.ok, status: res.status, text }
 }
 
 async function tryAuth(endpoint: string, initData: string, platform: 'telegram' | 'max'): Promise<AuthResponse> {
@@ -168,7 +146,6 @@ export async function postInit(
   try {
     return await tryAuth(endpoint, initData, platform)
   } catch (error: any) {
-    // Retry once on Android if network error
     if (error?.message?.includes('network') || error?.message?.includes('timeout')) {
       addLog?.('warn', '[postInit] network error, retrying once...')
       await new Promise(r => setTimeout(r, 1000))
