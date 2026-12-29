@@ -3,8 +3,6 @@ import type { AuthResponse } from './types'
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || ''
 const supabaseProxyUrl = import.meta.env.VITE_SUPABASE_PROXY_URL || ''
 
-const AUTH_TIMEOUT_MS = 60000
-
 // Получаем addLog из window (устанавливается debugTerminal.ts)
 function getAddLog() {
   return (window as any).__debugTerminal_addLog
@@ -67,7 +65,8 @@ async function proxyAuthFetch(endpoint: string, body: string): Promise<{ ok: boo
     addLog?.('info', `[proxyAuthFetch] ${label} fetch start...`)
 
     // Try MAX SDK HTTP API first (MAX WebView blocks fetch/XHR)
-    if (window.max || window.MaxSDK) {
+    const anyWindow = window as any
+    if (anyWindow.max || anyWindow.MaxSDK) {
       try {
         return await maxHttpFetch(url, body)
       } catch (err: any) {
