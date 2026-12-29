@@ -162,7 +162,8 @@ export default {
 
       // Forward CORS headers
       responseHeaders.set('access-control-allow-origin', '*')
-      responseHeaders.set('access-control-expose-headers', 'content-range')
+      responseHeaders.set('access-control-expose-headers', '*')
+      responseHeaders.set('access-control-allow-credentials', 'false')
 
       // Null body status codes (1xx, 204, 304) cannot have a body
       const nullBodyStatuses = [100, 101, 102, 204, 205, 304]
@@ -189,9 +190,7 @@ export default {
         } catch { /* not JSON, leave as-is */ }
       }
 
-      // Return as Blob for MAX WebView compatibility
-      // Some WebViews corrupt response stream when body is a string
-      return new Response(new Blob([data]), {
+      return new Response(data, {
         status: response.status,
         statusText: response.statusText,
         headers: responseHeaders,
