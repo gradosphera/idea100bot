@@ -3,15 +3,88 @@ import type { AuthResponse } from './types'
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || ''
 const supabaseProxyUrl = import.meta.env.VITE_SUPABASE_PROXY_URL || ''
 
-// Получаем addLog из window (устанавливается debugTerminal.ts)
 function getAddLog() {
   return (window as any).__debugTerminal_addLog
 }
 
 /**
- * Forwards auth-miniapp request through the Cloudflare Worker proxy.
- * Uses fetch for cross-origin requests.
+ * Выполняет POST-запрос через MAX SDK transport/requestController.
+ * MAX WebView блокирует fetch/XHR к сторонним доменам.
  */
+async function maxSdkRequest(url: string, body: string): Promise<{ ok: boolean; status: number; text: string }> {
+  const addLog = getAddLog()
+  const anyWindow = window as any
+  const webApp = anyWindow.WebApp
+
+  addLog?.('info', '[maxSdk] trying MAX SDK transport/requestController...')
+
+  // Method 1: webApp.transport.request
+  if (webApp?.transport?.request) {
+    addLog?.('info', '[maxSdk] using webApp.transport.request')
+    try {
+      const result = await webApp.transport.request({
+        method: 'POST',
+        url,
+        headers: { 'Content-Type': 'application/json' },
+        data: body,
+      })
+      addLog?.('info', `[maxSdk] transport.request ok: status=${result?.status}, bodyLen=${(result?.data || result?.text || '').length}`)
+      return {
+        ok: result?.status >= 200 && result?.status < 300,
+        status: result?.status || 0,
+        text: result?.data || result?.text || '',
+      }
+    } catch (err: any) {
+      addLog?.('error', `[maxSdk] transport.request failed: ${err?.message || String(err)}`)
+    }
+  }
+
+  // Method 2: webApp.requestController
+  if (webApp?.requestController) {
+    addLog?.('info', '[maxSdk] using webApp.requestController')
+    try {
+      const result = await webApp.requestController.request({
+        method: 'POST',
+        url,
+        headers: { 'Content-Type': 'application/json' },
+        body,
+      })
+      addLog?.('info', `[maxSdk] requestController ok: status=${result?.status}, bodyLen=${(result?.data || result?.text || '').length}`)
+      return {
+        ok: result?.status >= 200 && result?.status < 300,
+        status: result?.status || 0,
+        text: result?.data || result?.text || '',
+      }
+    } catch (err: any) {
+      addLog?.('error', `[maxSdk] requestController failed: ${err?.message || String(err)}`)
+    }
+  }
+
+  // Method 3: webApp.transport.sendRequest
+  if (webApp?.transport?.sendRequest) {
+    addLog?.('info', '[maxSdk] using webApp.transport.sendRequest')
+    try {
+      const result = await webApp.transport.sendRequest({
+        method: 'POST',
+        url,
+        headers: { 'Content-Type': 'application/json' },
+        data: body,
+      })
+      addLog?.('info', `[maxSdk] sendRequest ok: status=${result?.status}, bodyLen=${(result?.data || result?.text || '').length}`)
+      return {
+        ok: result?.status >= 200 && result?.status < 300,
+        status: result?.status || 0,
+        text: result?.data || result?.text || '',
+      }
+    } catch (err: any) {
+      addLog?.('error', `[maxSdk] sendRequest failed: ${err?.message || String(err)}`)
+    }
+  }
+
+  addLog?.('error', '[maxSdk] no HTTP method found in MAX SDK')
+  throw new Error('MAX SDK HTTP API not available')
+}
+
 async function proxyAuthFetch(endpoint: string, body: string): Promise<{ ok: boolean; status: number; text: string }> {
   const addLog = getAddLog()
   const anyWindow = window as any
@@ -20,11 +93,6 @@ async function proxyAuthFetch(endpoint: string, body: string): Promise<{ ok: boo
   addLog?.('info', `[proxyAuthFetch] supabaseUrl: ${supabaseUrl || '(empty)'}`)
   addLog?.('info', `[proxyAuthFetch] proxyUrl: ${supabaseProxyUrl || '(empty)'}`)
   addLog?.('info', `[proxyAuthFetch] endpoint: ${endpoint}`)
-
-  // Log available MAX SDK methods
-  addLog?.('info', `[proxyAuthFetch] window.WebApp keys: ${Object.keys(anyWindow.WebApp || {}).join(', ')}`)
-  addLog?.('info', `[proxyAuthFetch] window.max: ${anyWindow.max ? 'exists' : 'undefined'}`)
-  addLog?.('info', `[proxyAuthFetch] window.MaxSDK: ${anyWindow.MaxSDK ? 'exists' : 'undefined'}`)
 
   if (!supabaseProxyUrl) {
     addLog?.('info', '[proxyAuthFetch] no proxy — direct fetch')
@@ -52,30 +120,24 @@ async function proxyAuthFetch(endpoint: string, body: string): Promise<{ ok: boo
 async function doFetch(url: string, body: string, label: string): Promise<{ ok: boolean; status: number; text: string }> {
   const addLog = getAddLog()
   const anyWindow = window as any
-  addLog?.('info', `[proxyAuthFetch] ${label} fetch start...`)
+  const webApp = anyWindow.WebApp
 
-  // Try MAX SDK request API first
-  const maxSdk = anyWindow.max || anyWindow.MaxSDK
-  if (maxSdk) {
-    addLog?.('info', `[proxyAuthFetch] ${label} MAX SDK found, keys: ${Object.keys(maxSdk).join(', ')}`)
+  addLog?.('info', `[proxyAuthFetch] ${label} start...`)
 
-    // Try maxSdk.http, maxSdk.request, maxSdk.network, etc.
-    for (const key of ['http', 'request', 'network', 'ajax', 'fetch']) {
-      if (maxSdk[key]) {
-        addLog?.('info', `[proxyAuthFetch] ${label} trying maxSdk.${key}...`)
-        try {
-          const result = await maxSdk[key](url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body })
-          const text = typeof result === 'string' ? result : JSON.stringify(result)
-          addLog?.('info', `[proxyAuthFetch] ${label} maxSdk.${key} ok, bodyLen: ${text.length}`)
-          return { ok: (result as any).ok || result?.status === 200, status: (result as any).status || 200, text }
-        } catch (err: any) {
-          addLog?.('warn', `[proxyAuthFetch] ${label} maxSdk.${key} failed: ${err?.message || String(err)}`)
-        }
-      }
+  // Try MAX SDK transport/requestController first
+  if (webApp?.transport?.request || webApp?.transport?.sendRequest || webApp?.requestController) {
+    addLog?.('info', `[proxyAuthFetch] ${label} MAX SDK transport available, trying...`)
+    try {
+      return await maxSdkRequest(url, body)
+    } catch (err: any) {
+      addLog?.('warn', `[proxyAuthFetch] ${label} MAX SDK failed: ${err?.message || String(err)}, falling back to fetch`)
     }
+  } else {
+    addLog?.('info', `[proxyAuthFetch] ${label} no MAX SDK transport, using fetch`)
   }
 
   // Fallback to fetch
+  addLog?.('info', `[proxyAuthFetch] ${label} fetch start...`)
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
