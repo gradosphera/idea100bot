@@ -87,7 +87,6 @@ async function maxSdkRequest(url: string, body: string): Promise<{ ok: boolean; 
 
 async function proxyAuthFetch(endpoint: string, body: string): Promise<{ ok: boolean; status: number; text: string }> {
   const addLog = getAddLog()
-  const anyWindow = window as any
 
   addLog?.('info', `[proxyAuthFetch] start`)
   addLog?.('info', `[proxyAuthFetch] supabaseUrl: ${supabaseUrl || '(empty)'}`)
