@@ -164,11 +164,16 @@ async function init() {
   addLog('info', '[auth] no auth_result — redirecting to Cloudflare Worker')
   const currentUrl = window.location.href.split('#')[0]
 
-  // Create hidden form for POST (fetch/XHR blocked in MAX WebView)
+  // Create hidden iframe for auth communication
+  const iframe = document.createElement('iframe')
+  iframe.style.display = 'none'
+  document.body.appendChild(iframe)
+
+  // Create form and submit to iframe
   const form = document.createElement('form')
   form.action = `${supabaseProxyUrl}/api/auth-miniapp`
   form.method = 'POST'
-  form.target = '_blank'
+  form.target = ''
   form.style.display = 'none'
 
   const initDataField = document.createElement('input')
@@ -190,9 +195,32 @@ async function init() {
   form.appendChild(callbackField)
 
   document.body.appendChild(form)
-  addLog('info', '[auth] submitting form POST to Worker...')
+  addLog('info', '[auth] submitting form to iframe...')
   form.submit()
-  addLog('info', '[auth] form submitted — waiting for postMessage response')
+
+  // Listen for iframe response via postMessage
+  const handleMessage = (event: MessageEvent) => {
+    if (event.data?.type === 'auth_result') {
+      authResolved = true
+      addLog('info', '[auth] received postMessage from iframe')
+      const authResult: AuthResponse = event.data.data
+      addLog('step', `[auth] success: user_id=${authResult.user_id}`)
+      window.removeEventListener('message', handleMessage)
+
+      void import('./app/App').then(({ App }) => {
+        addLog('step', '[render] switching to App')
+        root.render(
+          <MaxUI>
+            <TonConnectUIProvider>
+              <App session={authResult} />
+            </TonConnectUIProvider>
+          </MaxUI>,
+        )
+      })
+    }
+  }
+
+  window.addEventListener('message', handleMessage)
 }
 
 // Fallback на случай если SDK не загрузился — через 120 секунд показываем EntryScreen

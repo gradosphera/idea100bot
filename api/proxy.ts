@@ -121,14 +121,17 @@ export default {
           })
         }
 
-        // Return HTML page that sends result to opener via postMessage
+        // Return HTML page that sends result to parent via postMessage
         return new Response(`<!DOCTYPE html>
 <html>
 <head><title>Authenticating...</title></head>
 <body>
 <script>
   const result = ${text};
-  if (window.opener) {
+  if (window.parent && window.parent !== window) {
+    window.parent.postMessage({ type: 'auth_result', data: result }, '*');
+    window.close();
+  } else if (window.opener) {
     window.opener.postMessage({ type: 'auth_result', data: result }, '*');
     window.close();
   } else {
@@ -204,14 +207,17 @@ export default {
             callbackUrl.searchParams.set('auth_result', text)
             const callbackUrlStr = callbackUrl.toString()
 
-            // Return HTML page that sends result to opener via postMessage
+            // Return HTML page that sends result to parent via postMessage
             return new Response(`<!DOCTYPE html>
 <html>
 <head><title>Authenticating...</title></head>
 <body>
 <script>
   const result = ${text};
-  if (window.opener) {
+  if (window.parent && window.parent !== window) {
+    window.parent.postMessage({ type: 'auth_result', data: result }, '*');
+    window.close();
+  } else if (window.opener) {
     window.opener.postMessage({ type: 'auth_result', data: result }, '*');
     window.close();
   } else {
