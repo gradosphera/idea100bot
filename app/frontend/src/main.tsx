@@ -3,7 +3,6 @@ import './platform/webAppStubs'
 
 import { MaxUI } from '@maxhub/max-ui'
 import type { AuthResponse } from './supabase/types'
-import { postInit } from './supabase/auth'
 import { TonConnectUIProvider } from './ton/TonProvider'
 import { createRoot } from 'react-dom/client'
 import './styles.css'
@@ -12,6 +11,8 @@ import './components/LoadingScreen.css'
 import { getPlatformAsync, getInitDataRaw, ready, expand } from './platform/platformBridge'
 import { LoadingScreen } from './components/LoadingScreen'
 import { addLog } from './debugTerminal'
+
+const supabaseProxyUrl = import.meta.env.VITE_SUPABASE_PROXY_URL || ''
 
 // Основной root
 const root = createRoot(document.getElementById('root')!)
@@ -91,15 +92,39 @@ async function init() {
     return
   }
 
-  // Авторизуемся через Supabase Edge Function (таймаут 30 сек)
-  addLog('info', `[auth] starting (platform=${platform}, initDataLen=${initData.length})`)
-  let authResult: AuthResponse
-  try {
-    authResult = await postInit(initData, platform === 'web' ? 'telegram' : platform)
-  } catch (error: any) {
-    addLog('error', `[auth] failed: ${error?.message || String(error)}`)
+  // Проверяем есть ли auth_result от redirect auth
+  const urlParams = new URLSearchParams(window.location.search)
+  const authResultParam = urlParams.get('auth_result')
+
+  if (authResultParam) {
+    addLog('info', '[auth] auth_result found in URL params')
+    try {
+      const authResult: AuthResponse = JSON.parse(authResultParam)
+      addLog('step', `[auth] success: user_id=${authResult.user_id}`)
+      // Убираем auth_result из URL
+      const newUrl = window.location.href.split('?')[0]
+      window.history.replaceState({}, '', newUrl)
+      void import('./app/App').then(({ App }) => {
+        addLog('step', '[render] switching to App')
+        root.render(
+          <MaxUI>
+            <TonConnectUIProvider>
+              <App session={authResult} />
+            </TonConnectUIProvider>
+          </MaxUI>,
+        )
+      })
+      return
+    } catch (err: any) {
+      addLog('error', `[auth] failed to parse auth_result: ${err?.message || String(err)}`)
+    }
+  }
+
+  // Нет auth_result — делаем redirect через openLink
+  if (!supabaseProxyUrl) {
+    addLog('error', '[auth] no proxy configured')
+    addLog('error', '[render] switching to EntryScreen (no proxy)')
     void import('./features/entry/EntryScreen').then(({ EntryScreen }) => {
-      addLog('error', '[render] switching to EntryScreen (auth failed)')
       root.render(
         <MaxUI>
           <TonConnectUIProvider>
@@ -111,16 +136,49 @@ async function init() {
     return
   }
 
-  addLog('step', `[auth] success: user_id=${authResult.user_id}`)
+  addLog('info', '[auth] no auth_result — redirecting to Cloudflare Worker')
+  const currentUrl = window.location.href.split('#')[0]
+  const redirectUrl = `${supabaseProxyUrl}/api/auth-miniapp?initData=${encodeURIComponent(initData)}&platform=${platform}&callback=${encodeURIComponent(currentUrl)}`
+  addLog('info', `[auth] redirecting to: ${redirectUrl}`)
 
-  // Auth success — заменяем LoadingScreen на App
-  void import('./app/App').then((appModule) => {
-    addLog('step', '[render] switching to App')
-    const { App } = appModule
+  // Try openLink
+  const anyWindow = window as any
+  const webApp = anyWindow.WebApp
+  if (webApp?.openLink) {
+    addLog('info', '[auth] using openLink...')
+    try {
+      webApp.openLink(redirectUrl)
+    } catch (err: any) {
+      addLog('error', `[auth] openLink error: ${err?.message || String(err)}`)
+    }
+  } else if (webApp?.openMaxLink) {
+    addLog('info', '[auth] using openMaxLink...')
+    try {
+      webApp.openMaxLink(redirectUrl)
+    } catch (err: any) {
+      addLog('error', `[auth] openMaxLink error: ${err?.message || String(err)}`)
+    }
+  } else {
+    addLog('error', '[auth] no openLink available')
+    addLog('error', '[render] switching to EntryScreen (no openLink)')
+    void import('./features/entry/EntryScreen').then(({ EntryScreen }) => {
+      root.render(
+        <MaxUI>
+          <TonConnectUIProvider>
+            <EntryScreen />
+          </TonConnectUIProvider>
+        </MaxUI>,
+      )
+    })
+  }
+
+  // Показываем EntryScreen с инструкцией
+  addLog('info', '[auth] showing EntryScreen — user will be redirected')
+  void import('./features/entry/EntryScreen').then(({ EntryScreen }) => {
     root.render(
       <MaxUI>
         <TonConnectUIProvider>
-          <App session={authResult} />
+          <EntryScreen />
         </TonConnectUIProvider>
       </MaxUI>,
     )
