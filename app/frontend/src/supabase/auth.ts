@@ -12,9 +12,8 @@ function getAddLog() {
 
 /**
  * Forwards auth-miniapp request through the Cloudflare Worker proxy.
- * Uses fetch without AbortController — signal corrupts response stream in MAX WebView.
- * Timeout implemented via Promise.race with setTimeout.
- * Reads body as Blob (Worker returns Blob for MAX WebView compatibility).
+ * Uses fetch with synchronous body reading via then() chain.
+ * MAX WebView corrupts response stream if anything runs between fetch() and body reading.
  */
 async function proxyAuthFetch(endpoint: string, body: string): Promise<{ ok: boolean; status: number; text: string }> {
   const addLog = getAddLog()
@@ -26,12 +25,10 @@ async function proxyAuthFetch(endpoint: string, body: string): Promise<{ ok: boo
   async function doFetch(url: string, label: string): Promise<{ ok: boolean; status: number; text: string }> {
     addLog?.('info', `[proxyAuthFetch] ${label} fetch start...`)
 
-    // Timeout wrapper without AbortController (signal corrupts stream in MAX WebView)
-    const timeoutPromise = new Promise<never>((_, reject) => {
-      setTimeout(() => reject(new Error(`${label} timeout after ${AUTH_TIMEOUT_MS}ms`)), AUTH_TIMEOUT_MS)
-    })
-
-    const fetchPromise = fetch(url, {
+    // NO AbortController — signal corrupts stream in MAX WebView
+    // NO Promise.race — creates microtask gap between fetch and body read
+    // Timeout is handled by the server-side Cloudflare Worker
+    const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body,
@@ -39,38 +36,30 @@ async function proxyAuthFetch(endpoint: string, body: string): Promise<{ ok: boo
       mode: 'cors',
       cache: 'no-store',
     })
+    addLog?.('info', `[proxyAuthFetch] ${label} response status: ${res.status}`)
 
+    // Read body IMMEDIATELY in the same microtask chain
+    let text: string
     try {
-      const res = await Promise.race([fetchPromise, timeoutPromise])
-      addLog?.('info', `[proxyAuthFetch] ${label} response received, status: ${res.status}`)
-
-      // Read body as Blob first (Worker returns Blob for MAX WebView compatibility)
-      let text: string
-      try {
-        const blob = await res.blob()
-        text = await blob.text()
-        addLog?.('info', `[proxyAuthFetch] ${label} blob ok, bodyLen: ${text.length}`)
-      } catch (err: any) {
-        addLog?.('error', `[proxyAuthFetch] ${label} blob failed: ${err?.message || String(err)}`)
-        // Fallback: try text() directly
-        try {
-          text = await res.text()
-          addLog?.('info', `[proxyAuthFetch] ${label} text() ok, bodyLen: ${text.length}`)
-        } catch (err2: any) {
-          addLog?.('error', `[proxyAuthFetch] ${label} text() also failed: ${err2?.message || String(err2)}`)
-          throw new Error(`Cannot read ${label} response body: ${err?.message || 'unknown'}`)
-        }
-      }
-
-      return { ok: res.ok, status: res.status, text }
+      const blob = await res.blob()
+      text = await blob.text()
+      addLog?.('info', `[proxyAuthFetch] ${label} blob ok, bodyLen: ${text.length}`)
     } catch (err: any) {
-      addLog?.('error', `[proxyAuthFetch] ${label} error: ${err?.message || String(err)}`)
-      throw err
+      addLog?.('error', `[proxyAuthFetch] ${label} blob failed: ${err?.message || String(err)}`)
+      try {
+        text = await res.text()
+        addLog?.('info', `[proxyAuthFetch] ${label} text() ok, bodyLen: ${text.length}`)
+      } catch (err2: any) {
+        addLog?.('error', `[proxyAuthFetch] ${label} text() failed: ${err2?.message || String(err2)}`)
+        throw new Error(`Cannot read ${label} response body: ${err?.message || 'unknown'}`)
+      }
     }
+
+    return { ok: res.ok, status: res.status, text }
   }
 
   if (!supabaseProxyUrl) {
-    addLog?.('info', '[proxyAuthFetch] no proxy — direct fetch')
+    addLog?.('info', '[proxyAuthFetch] no proxy — direct')
     return doFetch(endpoint, 'direct')
   }
 
