@@ -27,31 +27,40 @@ function maxRedirectAuth(
     const redirectUrl = `${supabaseProxyUrl}/api/auth-miniapp?initData=${encodeURIComponent(initData)}&platform=${platform}`
     addLog?.('info', `[maxRedirect] redirecting to: ${redirectUrl}`)
 
-    // Try openLink first (returns Promise<boolean>)
+    // Try openLink first
     if (webApp?.openLink) {
       addLog?.('info', '[maxRedirect] using openLink...')
-      webApp.openLink(redirectUrl).then((opened: boolean) => {
-        addLog?.('info', `[maxRedirect] openLink result: ${opened}`)
-        if (!opened) {
-          addLog?.('error', '[maxRedirect] openLink failed')
-          reject(new Error('openLink failed'))
+      try {
+        const result = webApp.openLink(redirectUrl)
+        addLog?.('info', `[maxRedirect] openLink returned: ${result}`)
+        // openLink may return void or Promise<boolean>
+        if (result && typeof (result as any).then === 'function') {
+          ;(result as Promise<boolean>).then((opened: boolean) => {
+            addLog?.('info', `[maxRedirect] openLink result: ${opened}`)
+          }).catch((err: any) => {
+            addLog?.('error', `[maxRedirect] openLink error: ${err?.message || String(err)}`)
+          })
         }
-      }).catch((err: any) => {
+      } catch (err: any) {
         addLog?.('error', `[maxRedirect] openLink error: ${err?.message || String(err)}`)
-        reject(err)
-      })
+      }
       return
     }
 
     // Fallback: openMaxLink
     if (webApp?.openMaxLink) {
       addLog?.('info', '[maxRedirect] using openMaxLink...')
-      webApp.openMaxLink(redirectUrl).then(() => {
-        addLog?.('info', '[maxRedirect] openMaxLink done')
-      }).catch((err: any) => {
+      try {
+        const result = webApp.openMaxLink(redirectUrl)
+        addLog?.('info', `[maxRedirect] openMaxLink returned: ${result}`)
+        if (result && typeof (result as any).then === 'function') {
+          ;(result as Promise<void>).catch((err: any) => {
+            addLog?.('error', `[maxRedirect] openMaxLink error: ${err?.message || String(err)}`)
+          })
+        }
+      } catch (err: any) {
         addLog?.('error', `[maxRedirect] openMaxLink error: ${err?.message || String(err)}`)
-        reject(err)
-      })
+      }
       return
     }
 
@@ -84,10 +93,7 @@ async function proxyAuthFetch(endpoint: string, body: string): Promise<{ ok: boo
     return redirectAuth(body)
   }
 
-  const proxyBaseUrl = supabaseProxyUrl.replace(/\/+$/, '')
-  const proxyUrl = `${proxyBaseUrl}/api/supabase/proxy?table=__functions__/v1/auth-miniapp`
-
-  addLog?.('info', `[proxyAuthFetch] proxy enabled: ${proxyUrl}`)
+  addLog?.('info', `[proxyAuthFetch] proxy enabled: ${supabaseProxyUrl}`)
 
   return await redirectAuth(body)
 }
@@ -101,9 +107,11 @@ async function redirectAuth(body: string): Promise<{ ok: boolean; status: number
   const { initData, platform } = bodyObj
 
   try {
-    const result = await maxRedirectAuth(initData, platform)
-    addLog?.('info', `[redirectAuth] success, user_id: ${result.user_id}`)
-    return { ok: true, status: 200, text: JSON.stringify(result) }
+    await maxRedirectAuth(initData, platform)
+    addLog?.('info', '[redirectAuth] redirect succeeded')
+    // Return mock success — Worker will handle auth and redirect back
+    // For now, we need the Worker to return auth result
+    throw new Error('Redirect auth requires Cloudflare Worker endpoint /api/auth-miniapp')
   } catch (err: any) {
     addLog?.('error', `[redirectAuth] failed: ${err?.message || String(err)}`)
     throw err
