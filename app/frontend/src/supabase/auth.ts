@@ -36,14 +36,14 @@ async function proxyAuthFetch(endpoint: string, body: string): Promise<{ ok: boo
     })
     addLog?.('info', `[proxyAuthFetch] ${label} response status: ${res.status}`)
 
-    // Read body IMMEDIATELY in the same microtask chain
+    // Read body IMMEDIATELY — try json() first (fastest), fallback to text()
     let text: string
     try {
-      const blob = await res.blob()
-      text = await blob.text()
-      addLog?.('info', `[proxyAuthFetch] ${label} blob ok, bodyLen: ${text.length}`)
+      const json = await res.json()
+      text = JSON.stringify(json)
+      addLog?.('info', `[proxyAuthFetch] ${label} json() ok, bodyLen: ${text.length}`)
     } catch (err: any) {
-      addLog?.('error', `[proxyAuthFetch] ${label} blob failed: ${err?.message || String(err)}`)
+      addLog?.('error', `[proxyAuthFetch] ${label} json() failed: ${err?.message || String(err)}`)
       try {
         text = await res.text()
         addLog?.('info', `[proxyAuthFetch] ${label} text() ok, bodyLen: ${text.length}`)
