@@ -33,6 +33,10 @@ function maxBridgeRequest(
       return
     }
 
+    // Variables shared between tryNextMethod and timeout
+    let bridgeResolved = false
+    let timeoutTimer: ReturnType<typeof setTimeout> | null = null
+
     // Try different transport methods
     const methods = ['webviewBridge', 'messageCallback', 'sendEvent', 'call', 'invoke', 'request']
     let methodIndex = 0
@@ -59,11 +63,6 @@ function maxBridgeRequest(
       // Set up response listener before calling
       const listenerKey = `maxbridge_${Date.now()}_${Math.random().toString(36).slice(2)}`
 
-      // Try to set up onmessage/onmessageerror on transport
-      // MAX SDK bridge typically uses postMessage pattern
-      const origOnMessage = anyWindow.onmessage
-      let bridgeResolved = false
-
       const handleMessage = (event: MessageEvent) => {
         if (bridgeResolved) return
         const data = event.data
@@ -75,7 +74,7 @@ function maxBridgeRequest(
             const text = typeof data === 'string' ? data : JSON.stringify(data)
             resolve({ ok: true, status: 200, text })
             anyWindow.removeEventListener('message', handleMessage)
-            clearTimeout(timeoutTimer)
+            if (timeoutTimer) clearTimeout(timeoutTimer)
           }
         }
       }
@@ -109,12 +108,9 @@ function maxBridgeRequest(
     tryNextMethod()
 
     // Timeout
-    const timeoutTimer = setTimeout(() => {
+    timeoutTimer = setTimeout(() => {
       if (!bridgeResolved) {
         addLog?.('error', `[maxBridge] ${label} timeout after ${timeoutMs}ms`)
-        try {
-          anyWindow.removeEventListener('message', handleMessage)
-        } catch {}
         reject(new Error(`${label} timeout after ${timeoutMs}ms`))
       }
     }, timeoutMs)
