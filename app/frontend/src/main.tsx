@@ -13,16 +13,17 @@ import { getPlatformAsync, getInitDataRaw, ready, expand } from './platform/plat
 import { LoadingScreen } from './components/LoadingScreen'
 import { DebugTerminal } from './components/DebugTerminal'
 
-// Инициализируем MAX UI провайдер
-const root = createRoot(document.getElementById('root')!)
+// Создаём отдельный контейнер для DebugTerminal (не перезаписывается root.render)
+const debugContainer = document.createElement('div')
+debugContainer.id = 'debug-terminal-root'
+document.body.appendChild(debugContainer)
 
 // Рендерим DebugTerminal ДО init() — он появится сразу и будет поверх всего
-const debugRoot = createRoot(document.getElementById('root')!)
-debugRoot.render(
-  <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 2147483647 }}>
-    <DebugTerminal />
-  </div>,
-)
+const debugRoot = createRoot(debugContainer)
+debugRoot.render(<DebugTerminal />)
+
+// Основной root
+const root = createRoot(document.getElementById('root')!)
 
 // MAX SDK загружается синхронно из CDN (max-web-app.js)
 async function init() {
