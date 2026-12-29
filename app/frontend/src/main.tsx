@@ -163,39 +163,36 @@ async function init() {
 
   addLog('info', '[auth] no auth_result — redirecting to Cloudflare Worker')
   const currentUrl = window.location.href.split('#')[0]
-  const redirectUrl = `${supabaseProxyUrl}/api/auth-miniapp?initData=${encodeURIComponent(initData)}&platform=${platform}&callback=${encodeURIComponent(currentUrl)}`
-  addLog('info', `[auth] redirecting to: ${redirectUrl}`)
 
-  // Try openLink
-  const anyWindow = window as any
-  const webApp = anyWindow.WebApp
-  if (webApp?.openLink) {
-    addLog('info', '[auth] using openLink...')
-    try {
-      webApp.openLink(redirectUrl)
-    } catch (err: any) {
-      addLog('error', `[auth] openLink error: ${err?.message || String(err)}`)
-    }
-  } else if (webApp?.openMaxLink) {
-    addLog('info', '[auth] using openMaxLink...')
-    try {
-      webApp.openMaxLink(redirectUrl)
-    } catch (err: any) {
-      addLog('error', `[auth] openMaxLink error: ${err?.message || String(err)}`)
-    }
-  } else {
-    addLog('error', '[auth] no openLink available')
-    addLog('error', '[render] switching to EntryScreen (no openLink)')
-    void import('./features/entry/EntryScreen').then(({ EntryScreen }) => {
-      root.render(
-        <MaxUI>
-          <TonConnectUIProvider>
-            <EntryScreen />
-          </TonConnectUIProvider>
-        </MaxUI>,
-      )
-    })
-  }
+  // Create hidden form for POST (fetch/XHR blocked in MAX WebView)
+  const form = document.createElement('form')
+  form.action = `${supabaseProxyUrl}/api/auth-miniapp`
+  form.method = 'POST'
+  form.target = '_blank'
+  form.style.display = 'none'
+
+  const initDataField = document.createElement('input')
+  initDataField.type = 'hidden'
+  initDataField.name = 'initData'
+  initDataField.value = initData
+  form.appendChild(initDataField)
+
+  const platformField = document.createElement('input')
+  platformField.type = 'hidden'
+  platformField.name = 'platform'
+  platformField.value = platform
+  form.appendChild(platformField)
+
+  const callbackField = document.createElement('input')
+  callbackField.type = 'hidden'
+  callbackField.name = 'callback'
+  callbackField.value = currentUrl
+  form.appendChild(callbackField)
+
+  document.body.appendChild(form)
+  addLog('info', '[auth] submitting form POST to Worker...')
+  form.submit()
+  addLog('info', '[auth] form submitted — waiting for postMessage response')
 }
 
 // Fallback на случай если SDK не загрузился — через 120 секунд показываем EntryScreen

@@ -78,8 +78,85 @@ export default {
       }
     }
 
-    // Auth miniapp endpoint: /api/auth-miniapp?initData=...&platform=...&callback=...
-    // Used by MAX WebView where fetch/XHR are blocked
+    // Auth miniapp POST endpoint: /api/auth-miniapp (POST)
+    // Frontend sends initData via POST (avoids URI too long issue)
+    if (url.pathname === '/api/auth-miniapp' && request.method === 'POST') {
+      try {
+        const body = await request.json()
+        const initData = body.initData
+        const platform = body.platform || 'max'
+        const callback = body.callback
+
+        if (!initData) {
+          return new Response(JSON.stringify({ error: 'Missing initData parameter' }), {
+            status: 400,
+            headers: { 'Content-Type': 'application/json', 'access-control-allow-origin': '*' },
+          })
+        }
+
+        console.log('[auth-miniapp] platform:', platform, 'initDataLen:', initData.length)
+
+        // Call Supabase auth-miniapp function server-side (no CORS issues)
+        const authUrl = `${SUPABASE_URL}/functions/v1/auth-miniapp`
+        const response = await fetch(authUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': SUPABASE_ANON,
+            'Authorization': `Bearer ${SUPABASE_ANON}`,
+          },
+          body: JSON.stringify({ initData, platform }),
+        })
+
+        const text = await response.text()
+        console.log('[auth-miniapp] status:', response.status, 'body:', text.substring(0, 500))
+
+        if (!response.ok) {
+          return new Response(text, {
+            status: response.status,
+            headers: {
+              'Content-Type': 'application/json',
+              'access-control-allow-origin': '*',
+            },
+          })
+        }
+
+        // Return HTML page that sends result to opener via postMessage
+        return new Response(`<!DOCTYPE html>
+<html>
+<head><title>Authenticating...</title></head>
+<body>
+<script>
+  const result = ${text};
+  if (window.opener) {
+    window.opener.postMessage({ type: 'auth_result', data: result }, '*');
+    window.close();
+  } else {
+    // Fallback: redirect to callback URL
+    if ('${callback}') {
+      window.location.href = '${callback}?auth_result=' + encodeURIComponent(JSON.stringify(result));
+    }
+  }
+<\/script>
+</body>
+</html>`, {
+          status: 200,
+          headers: {
+            'Content-Type': 'text/html',
+            'access-control-allow-origin': '*',
+          },
+        })
+      } catch (error: any) {
+        console.error('[auth-miniapp] error:', error.message)
+        return new Response(
+          JSON.stringify({ error: `Internal error: ${error.message}` }),
+          { status: 500, headers: { 'Content-Type': 'application/json', 'access-control-allow-origin': '*' } }
+        )
+      }
+    }
+
+    // Auth miniapp GET endpoint: /api/auth-miniapp?initData=...&platform=...&callback=...
+    // Legacy support for direct URL access
     if (url.pathname === '/api/auth-miniapp' && request.method === 'GET') {
       try {
         const initData = url.searchParams.get('initData')
