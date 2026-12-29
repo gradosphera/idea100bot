@@ -11,11 +11,14 @@ const AUTH_TIMEOUT_MS = 30000
  */
 async function proxyAuthFetch(endpoint: string, body: string, signal?: AbortSignal): Promise<Response> {
   if (!supabaseProxyUrl) {
+    console.log('[auth] proxy: disabled (VITE_SUPABASE_PROXY_URL not set)')
     return fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal })
   }
 
   const proxyBaseUrl = supabaseProxyUrl.replace(/\/+$/, '')
   const proxyUrl = `${proxyBaseUrl}/api/supabase/proxy?table=__functions__/v1/auth-miniapp`
+
+  console.log('[auth] proxy: enabled', proxyUrl)
 
   const headers = new Headers()
   headers.set('Content-Type', 'application/json')
