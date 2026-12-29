@@ -503,7 +503,7 @@ export async function getPlatformAsync(): Promise<Platform> {
     if (!_platformPromise) {
       _platformPromise = new Promise<Platform>((resolve) => {
         let attempts = 0
-        const maxAttempts = 40 // 2 секунды максимум (Android может грузиться дольше)
+        const maxAttempts = 20 // 1 секунда максимум
         const check = () => {
           const p = detectPlatform()
           if (p !== 'web' || attempts >= maxAttempts) {

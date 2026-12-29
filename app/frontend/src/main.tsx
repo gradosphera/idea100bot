@@ -30,7 +30,7 @@ async function init() {
   root.render(
     <MaxUI>
       <TonConnectUIProvider>
-        <LoadingScreen />
+        <LoadingScreen timeout={30000} />
       </TonConnectUIProvider>
     </MaxUI>,
   )
@@ -108,7 +108,7 @@ async function init() {
   })
 }
 
-// Fallback на случай если SDK не загрузился — через 180 секунд показываем EntryScreen
+// Fallback на случай если SDK не загрузился — через 60 секунд показываем EntryScreen
 const initTimeout = setTimeout(() => {
   console.warn('[init] global timeout (180s) — rendering EntryScreen fallback')
   void import('./features/entry/EntryScreen').then(({ EntryScreen }) => {

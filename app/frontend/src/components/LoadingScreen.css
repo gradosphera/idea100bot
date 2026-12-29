@@ -17,6 +17,10 @@
   animation: loading-spin 0.8s linear infinite;
 }
 
+.loading-screen--timeout .loading-screen__spinner {
+  display: none;
+}
+
 .loading-screen__text {
   font-size: 15px;
   color: var(--tg-fallback-hint, #8e8e93);
