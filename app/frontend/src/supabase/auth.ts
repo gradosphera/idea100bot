@@ -8,131 +8,110 @@ function getAddLog() {
 }
 
 /**
- * Выполняет POST-запрос через MAX SDK transport/requestController.
- * MAX WebView блокирует fetch/XHR к сторонним доменам.
+ * Выполняет POST-запрос через скрытую форму (form submit).
+ * Работает в MAX WebView где fetch/XHR заблокированы.
+ * Возвращает результат через poll на скрытом iframe.
  */
-async function maxSdkRequest(url: string, body: string): Promise<{ ok: boolean; status: number; text: string }> {
-  const addLog = getAddLog()
-  const anyWindow = window as any
-  const webApp = anyWindow.WebApp
+function formPost(
+  url: string,
+  body: string,
+  timeoutMs: number,
+): Promise<{ ok: boolean; status: number; text: string }> {
+  return new Promise((resolve, reject) => {
+    const addLog = getAddLog()
+    addLog?.('info', `[formPost] start: ${url}`)
 
-  addLog?.('info', '[maxSdk] trying MAX SDK transport/requestController...')
+    // Create hidden iframe to catch response
+    const iframe = document.createElement('iframe')
+    iframe.style.display = 'none'
+    iframe.name = 'formpost-iframe-' + Date.now()
+    document.body.appendChild(iframe)
 
-  // Method 1: webApp.transport.request
-  if (webApp?.transport) {
-    addLog?.('info', '[maxSdk] using webApp.transport, keys: ' + Object.keys(webApp.transport).join(', '))
-    if (webApp.transport.request) {
-      addLog?.('info', '[maxSdk] using webApp.transport.request')
+    // Create hidden form
+    const form = document.createElement('form')
+    form.action = url
+    form.method = 'POST'
+    form.target = iframe.name
+    form.style.display = 'none'
+
+    // Hidden field for body
+    const bodyField = document.createElement('input')
+    bodyField.type = 'hidden'
+    bodyField.name = '_body'
+    bodyField.value = body
+    form.appendChild(bodyField)
+
+    document.body.appendChild(form)
+    form.submit()
+
+    // Listen for response in iframe
+    let settled = false
+    const settle = (ok: boolean, status: number, text: string) => {
+      if (settled) return
+      settled = true
       try {
-        const result = await webApp.transport.request({
-          method: 'POST',
-          url,
-          headers: { 'Content-Type': 'application/json' },
-          data: body,
-        })
-        addLog?.('info', `[maxSdk] transport.request ok: status=${result?.status}, bodyLen=${(result?.data || result?.text || '').length}`)
-        return {
-          ok: result?.status >= 200 && result?.status < 300,
-          status: result?.status || 0,
-          text: result?.data || result?.text || '',
-        }
-      } catch (err: any) {
-        addLog?.('error', `[maxSdk] transport.request failed: ${err?.message || String(err)}`)
-      }
+        document.body.removeChild(form)
+        document.body.removeChild(iframe)
+      } catch {}
+      resolve({ ok, status, text })
     }
-    // Try other possible methods on transport
-    for (const key of ['sendRequest', 'fetch', 'post', 'get', 'http', 'send']) {
-      if (typeof (webApp.transport as any)[key] === 'function') {
-        addLog?.('info', `[maxSdk] trying transport.${key}...`)
+
+    // Poll iframe for response
+    const pollInterval = setInterval(() => {
+      if (settled) {
+        clearInterval(pollInterval)
+        return
+      }
+      try {
+        const iframeDoc = iframe.contentDocument || (iframe as any).contentWindow?.document
+        if (iframeDoc && iframeDoc.body?.textContent) {
+          const text = iframeDoc.body.textContent
+          addLog?.('info', `[formPost] iframe response received, bodyLen: ${text.length}`)
+          settle(true, 200, text)
+          clearInterval(pollInterval)
+          clearTimeout(timeoutTimer)
+        }
+      } catch {
+        // Cross-origin, can't read
+      }
+    }, 100)
+
+    // Timeout
+    const timeoutTimer = setTimeout(() => {
+      if (!settled) {
+        addLog?.('error', `[formPost] timeout after ${timeoutMs}ms`)
+        clearInterval(pollInterval)
         try {
-          const result = await (webApp.transport as any)[key]({
-            method: 'POST',
-            url,
-            headers: { 'Content-Type': 'application/json' },
-            data: body,
-          })
-          addLog?.('info', `[maxSdk] transport.${key} ok: status=${result?.status}, bodyLen=${(result?.data || result?.text || '').length}`)
-          return {
-            ok: result?.status >= 200 && result?.status < 300,
-            status: result?.status || 0,
-            text: result?.data || result?.text || '',
-          }
-        } catch (err: any) {
-          addLog?.('warn', `[maxSdk] transport.${key} failed: ${err?.message || String(err)}`)
+          document.body.removeChild(form)
+          document.body.removeChild(iframe)
+        } catch {}
+        reject(new Error(`formPost timeout after ${timeoutMs}ms`))
+      }
+    }, timeoutMs)
+
+    // iframe load event
+    iframe.onload = () => {
+      if (settled) return
+      try {
+        const iframeDoc = iframe.contentDocument || (iframe as any).contentWindow?.document
+        if (iframeDoc && iframeDoc.body?.textContent?.length > 0) {
+          const text = iframeDoc.body.textContent
+          addLog?.('info', `[formPost] iframe load, bodyLen: ${text.length}`)
+          settle(true, 200, text)
+          clearInterval(pollInterval)
+          clearTimeout(timeoutTimer)
         }
+      } catch {
+        // Cross-origin, can't read
       }
     }
-  }
-
-  // Method 2: webApp.requestController
-  if (webApp?.requestController) {
-    addLog?.('info', '[maxSdk] using webApp.requestController, keys: ' + Object.keys(webApp.requestController).join(', '))
-    try {
-      const result = await webApp.requestController.request({
-        method: 'POST',
-        url,
-        headers: { 'Content-Type': 'application/json' },
-        body,
-      })
-      addLog?.('info', `[maxSdk] requestController ok: status=${result?.status}, bodyLen=${(result?.data || result?.text || '').length}`)
-      return {
-        ok: result?.status >= 200 && result?.status < 300,
-        status: result?.status || 0,
-        text: result?.data || result?.text || '',
-      }
-    } catch (err: any) {
-      addLog?.('error', `[maxSdk] requestController failed: ${err?.message || String(err)}`)
-    }
-
-    // Try other possible methods on requestController
-    for (const key of ['send', 'fetch', 'post', 'get', 'http', 'xhr']) {
-      if (typeof (webApp.requestController as any)[key] === 'function') {
-        addLog?.('info', `[maxSdk] trying requestController.${key}...`)
-        try {
-          const result = await (webApp.requestController as any)[key]({
-            method: 'POST',
-            url,
-            headers: { 'Content-Type': 'application/json' },
-            body,
-          })
-          addLog?.('info', `[maxSdk] requestController.${key} ok: status=${result?.status}, bodyLen=${(result?.data || result?.text || '').length}`)
-          return {
-            ok: result?.status >= 200 && result?.status < 300,
-            status: result?.status || 0,
-            text: result?.data || result?.text || '',
-          }
-        } catch (err: any) {
-          addLog?.('warn', `[maxSdk] requestController.${key} failed: ${err?.message || String(err)}`)
-        }
-      }
-    }
-  }
-
-  // Method 3: webApp.transport.sendRequest
-  if (webApp?.transport?.sendRequest) {
-    addLog?.('info', '[maxSdk] using webApp.transport.sendRequest')
-    try {
-      const result = await webApp.transport.sendRequest({
-        method: 'POST',
-        url,
-        headers: { 'Content-Type': 'application/json' },
-        data: body,
-      })
-      addLog?.('info', `[maxSdk] sendRequest ok: status=${result?.status}, bodyLen=${(result?.data || result?.text || '').length}`)
-      return {
-        ok: result?.status >= 200 && result?.status < 300,
-        status: result?.status || 0,
-        text: result?.data || result?.text || '',
-      }
-    } catch (err: any) {
-      addLog?.('error', `[maxSdk] sendRequest failed: ${err?.message || String(err)}`)
-    }
-  }
-
-  addLog?.('error', '[maxSdk] no HTTP method found in MAX SDK')
-  throw new Error('MAX SDK HTTP API not available')
+  })
 }
 
+/**
+ * Forwards auth-miniapp request through the Cloudflare Worker proxy.
+ * Uses form POST because MAX WebView blocks fetch/XHR.
+ */
 async function proxyAuthFetch(endpoint: string, body: string): Promise<{ ok: boolean; status: number; text: string }> {
   const addLog = getAddLog()
 
@@ -142,8 +121,8 @@ async function proxyAuthFetch(endpoint: string, body: string): Promise<{ ok: boo
   addLog?.('info', `[proxyAuthFetch] endpoint: ${endpoint}`)
 
   if (!supabaseProxyUrl) {
-    addLog?.('info', '[proxyAuthFetch] no proxy — direct fetch')
-    return doFetch(endpoint, body, 'direct')
+    addLog?.('info', '[proxyAuthFetch] no proxy — form POST direct')
+    return formPost(endpoint, body, 60000)
   }
 
   const proxyBaseUrl = supabaseProxyUrl.replace(/\/+$/, '')
@@ -152,74 +131,16 @@ async function proxyAuthFetch(endpoint: string, body: string): Promise<{ ok: boo
   addLog?.('info', `[proxyAuthFetch] proxy enabled: ${proxyUrl}`)
 
   try {
-    return await doFetch(proxyUrl, body, 'proxy')
+    return await formPost(proxyUrl, body, 60000)
   } catch (err: any) {
     const msg = err?.message || ''
     addLog?.('error', `[proxyAuthFetch] proxy error: ${msg}`)
-    if (msg.includes('failed to fetch') || msg.includes('NetworkError') || msg.includes('network')) {
+    if (msg.includes('timeout') || msg.includes('network')) {
       addLog?.('warn', '[proxyAuthFetch] falling back to direct')
-      return doFetch(endpoint, body, 'direct')
+      return formPost(endpoint, body, 60000)
     }
     throw err
   }
-}
-
-async function doFetch(url: string, body: string, label: string): Promise<{ ok: boolean; status: number; text: string }> {
-  const addLog = getAddLog()
-  const anyWindow = window as any
-  const webApp = anyWindow.WebApp
-
-  addLog?.('info', `[proxyAuthFetch] ${label} start...`)
-
-  // Try MAX SDK transport/requestController first
-  if (webApp?.transport?.request || webApp?.transport?.sendRequest || webApp?.requestController) {
-    addLog?.('info', `[proxyAuthFetch] ${label} MAX SDK transport available, trying...`)
-    try {
-      return await maxSdkRequest(url, body)
-    } catch (err: any) {
-      addLog?.('warn', `[proxyAuthFetch] ${label} MAX SDK failed: ${err?.message || String(err)}, falling back to fetch`)
-    }
-  } else {
-    addLog?.('info', `[proxyAuthFetch] ${label} no MAX SDK transport, using fetch`)
-  }
-
-  // Fallback to fetch
-  addLog?.('info', `[proxyAuthFetch] ${label} fetch start...`)
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body,
-    credentials: 'omit',
-    mode: 'cors',
-    cache: 'no-store',
-  })
-  addLog?.('info', `[proxyAuthFetch] ${label} fetch status: ${res.status}`)
-
-  let text: string
-  try {
-    // Try arrayBuffer first (fastest)
-    const buf = await res.arrayBuffer()
-    text = new TextDecoder().decode(buf)
-    addLog?.('info', `[proxyAuthFetch] ${label} arrayBuffer ok, bodyLen: ${text.length}`)
-  } catch (err: any) {
-    addLog?.('error', `[proxyAuthFetch] ${label} arrayBuffer failed: ${err?.message || String(err)}`)
-    try {
-      const json = await res.json()
-      text = JSON.stringify(json)
-      addLog?.('info', `[proxyAuthFetch] ${label} json() ok, bodyLen: ${text.length}`)
-    } catch (err2: any) {
-      addLog?.('error', `[proxyAuthFetch] ${label} json() failed: ${err2?.message || String(err2)}`)
-      try {
-        text = await res.text()
-        addLog?.('info', `[proxyAuthFetch] ${label} text() ok, bodyLen: ${text.length}`)
-      } catch (err3: any) {
-        addLog?.('error', `[proxyAuthFetch] ${label} text() failed: ${err3?.message || String(err3)}`)
-        throw new Error(`Cannot read ${label} response body: ${err?.message || 'unknown'}`)
-      }
-    }
-  }
-
-  return { ok: res.ok, status: res.status, text }
 }
 
 async function tryAuth(endpoint: string, initData: string, platform: 'telegram' | 'max'): Promise<AuthResponse> {
@@ -263,7 +184,7 @@ export async function postInit(
   try {
     return await tryAuth(endpoint, initData, platform)
   } catch (error: any) {
-    if (error?.message?.includes('network') || error?.message?.includes('timeout')) {
+    if (error?.message?.includes('timeout') || error?.message?.includes('network')) {
       addLog?.('warn', '[postInit] network error, retrying once...')
       await new Promise(r => setTimeout(r, 1000))
       return await tryAuth(endpoint, initData, platform)

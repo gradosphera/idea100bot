@@ -143,9 +143,25 @@ export default {
 
       // Forward body for non-GET requests
       if (method !== 'GET' && method !== 'HEAD') {
-        const body = await request.text()
+        let body = await request.text()
+        let isFormBody = false
         if (body) {
+          // If body is form-urlencoded with _body field, extract it as JSON body
+          // This allows form POST (from MAX WebView) to work
+          if (body.startsWith('_body=')) {
+            try {
+              const params = new URLSearchParams(body)
+              body = decodeURIComponent(params.get('_body') || '')
+              isFormBody = true
+            } catch { /* keep original body */ }
+          }
           fetchOptions.body = body
+        }
+        // Don't override Content-Type for form body (Worker sets it to application/json)
+        if (!isFormBody) {
+          headers.set('Content-Type', 'application/json')
+        } else {
+          headers.set('Content-Type', 'application/json')
         }
       }
 
