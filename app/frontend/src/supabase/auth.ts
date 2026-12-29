@@ -11,60 +11,60 @@ function getAddLog() {
   return (window as any).__debugTerminal_addLog
 }
 
-interface FetchResult {
-  ok: boolean
-  status: number
-  text: string
+/**
+ * Выполняет POST-запрос через XMLHttpRequest.
+ * MAX WebView corrupts response stream в fetch — XHR работает стабильно.
+ */
+function xhrRequest(url: string, body: string, timeoutMs: number): Promise<{ ok: boolean; status: number; text: string }> {
+  return new Promise((resolve, reject) => {
+    const addLog = getAddLog()
+    addLog?.('info', `[xhr] start: ${url}`)
+
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', url, true)
+    xhr.setRequestHeader('Content-Type', 'application/json')
+    xhr.timeout = timeoutMs
+
+    xhr.onreadystatechange = function () {
+      if (xhr.readyState === 4) {
+        addLog?.('info', `[xhr] readyState=4, status: ${xhr.status}`)
+        addLog?.('info', `[xhr] response: ${xhr.responseText.substring(0, 500)}`)
+        resolve({
+          ok: xhr.status >= 200 && xhr.status < 300,
+          status: xhr.status,
+          text: xhr.responseText,
+        })
+      }
+    }
+
+    xhr.ontimeout = function () {
+      addLog?.('error', `[xhr] timeout after ${timeoutMs}ms`)
+      reject(new Error(`XHR timeout after ${timeoutMs}ms`))
+    }
+
+    xhr.onerror = function (err) {
+      addLog?.('error', `[xhr] network error: ${JSON.stringify(err)}`)
+      reject(new Error('XHR network error'))
+    }
+
+    xhr.send(body)
+  })
 }
 
 /**
  * Forwards auth-miniapp request through the Cloudflare Worker proxy.
  * This is needed because MAX web app can't reach Supabase directly.
- * Reads body immediately to avoid MAX WebView stream corruption.
  */
-async function proxyAuthFetch(endpoint: string, body: string, signal?: AbortSignal): Promise<FetchResult> {
+async function proxyAuthFetch(endpoint: string, body: string): Promise<{ ok: boolean; status: number; text: string }> {
   const addLog = getAddLog()
   addLog?.('info', `[proxyAuthFetch] start`)
   addLog?.('info', `[proxyAuthFetch] supabaseUrl: ${supabaseUrl || '(empty)'}`)
   addLog?.('info', `[proxyAuthFetch] proxyUrl: ${supabaseProxyUrl || '(empty)'}`)
   addLog?.('info', `[proxyAuthFetch] endpoint: ${endpoint}`)
 
-  async function doFetch(url: string, label: string): Promise<FetchResult> {
-    addLog?.('info', `[proxyAuthFetch] ${label} fetch start...`)
-    try {
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body,
-        signal,
-      })
-      // Read body IMMEDIATELY before stream can be corrupted
-      let text: string
-      try {
-        text = await res.text()
-        addLog?.('info', `[proxyAuthFetch] ${label} ok, status: ${res.status}, bodyLen: ${text.length}`)
-      } catch (err: any) {
-        addLog?.('error', `[proxyAuthFetch] ${label} text() failed: ${err?.message || String(err)}`)
-        // Fallback: try blob
-        try {
-          const blob = await res.blob()
-          text = await blob.text()
-          addLog?.('info', `[proxyAuthFetch] ${label} blob ok, bodyLen: ${text.length}`)
-        } catch (err2: any) {
-          addLog?.('error', `[proxyAuthFetch] ${label} blob also failed: ${err2?.message || String(err2)}`)
-          throw new Error(`Cannot read ${label} response body: ${err?.message || 'unknown'}`)
-        }
-      }
-      return { ok: res.ok, status: res.status, text }
-    } catch (err: any) {
-      addLog?.('error', `[proxyAuthFetch] ${label} error: ${err?.message || String(err)}`)
-      throw err
-    }
-  }
-
   if (!supabaseProxyUrl) {
     addLog?.('info', '[proxyAuthFetch] no proxy — direct fetch')
-    return doFetch(endpoint, 'direct')
+    return xhrRequest(endpoint, body, AUTH_TIMEOUT_MS)
   }
 
   const proxyBaseUrl = supabaseProxyUrl.replace(/\/+$/, '')
@@ -73,24 +73,24 @@ async function proxyAuthFetch(endpoint: string, body: string, signal?: AbortSign
   addLog?.('info', `[proxyAuthFetch] proxy enabled: ${proxyUrl}`)
 
   try {
-    return await doFetch(proxyUrl, 'proxy')
+    return await xhrRequest(proxyUrl, body, AUTH_TIMEOUT_MS)
   } catch (err: any) {
     const msg = err?.message || ''
     addLog?.('error', `[proxyAuthFetch] proxy error: ${msg}`)
     if (msg.includes('failed to fetch') || msg.includes('NetworkError') || msg.includes('network')) {
-      addLog?.('warn', '[proxyAuthFetch] falling back to direct fetch')
-      return doFetch(endpoint, 'direct')
+      addLog?.('warn', '[proxyAuthFetch] falling back to direct')
+      return xhrRequest(endpoint, body, AUTH_TIMEOUT_MS)
     }
     throw err
   }
 }
 
-async function tryAuth(endpoint: string, initData: string, platform: 'telegram' | 'max', signal?: AbortSignal): Promise<AuthResponse> {
+async function tryAuth(endpoint: string, initData: string, platform: 'telegram' | 'max'): Promise<AuthResponse> {
   const addLog = getAddLog()
   addLog?.('info', `[tryAuth] endpoint: ${endpoint}`)
 
   const body = JSON.stringify({ initData, platform })
-  const { ok, status, text } = await proxyAuthFetch(endpoint, body, signal)
+  const { ok, status, text } = await proxyAuthFetch(endpoint, body)
 
   addLog?.('info', `[tryAuth] status: ${status}, body (first 500): ${text.substring(0, 500)}`)
 
@@ -123,26 +123,15 @@ export async function postInit(
   const endpoint = `${supabaseUrl}/functions/v1/auth-miniapp`
   addLog?.('info', `[postInit] full endpoint: ${endpoint}`)
 
-  const controller = new AbortController()
-  const timeoutId = setTimeout(() => controller.abort(), AUTH_TIMEOUT_MS)
-
   try {
-    return await tryAuth(endpoint, initData, platform, controller.signal)
+    return await tryAuth(endpoint, initData, platform)
   } catch (error: any) {
-    // Retry once on Android if aborted (common WebView issue)
-    if (error?.name === 'AbortError' || error?.message?.includes('signal is aborted')) {
-      addLog?.('warn', '[postInit] request aborted, retrying once...')
-      const controller2 = new AbortController()
-      const timeoutId2 = setTimeout(() => controller2.abort(), AUTH_TIMEOUT_MS)
-      try {
-        await new Promise(r => setTimeout(r, AUTH_RETRY_DELAY_MS))
-        return await tryAuth(endpoint, initData, platform, controller2.signal)
-      } finally {
-        clearTimeout(timeoutId2)
-      }
+    // Retry once on Android if network error
+    if (error?.message?.includes('network') || error?.message?.includes('timeout')) {
+      addLog?.('warn', '[postInit] network error, retrying once...')
+      await new Promise(r => setTimeout(r, AUTH_RETRY_DELAY_MS))
+      return await tryAuth(endpoint, initData, platform)
     }
     throw error
-  } finally {
-    clearTimeout(timeoutId)
   }
 }
