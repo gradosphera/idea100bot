@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 interface LogEntry {
   time: string
@@ -14,11 +14,11 @@ function getTimestamp(): string {
 
 export function DebugTerminal() {
   const [logEntries, setLogEntries] = useState<LogEntry[]>([])
-  const terminalRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (terminalRef.current) {
-      terminalRef.current.scrollTop = terminalRef.current.scrollHeight
+    const el = document.querySelector('.debug-terminal__body')
+    if (el) {
+      ;(el as HTMLElement).scrollTop = (el as HTMLElement).scrollHeight
     }
   }, [logEntries])
 
@@ -44,7 +44,7 @@ export function DebugTerminal() {
         <span className="debug-terminal__title">Debug</span>
         <span className="debug-terminal__count">{logEntries.length}</span>
       </div>
-      <div className="debug-terminal__body" ref={terminalRef}>
+      <div className="debug-terminal__body">
         {logEntries.map((entry, i) => (
           <div
             key={i}
