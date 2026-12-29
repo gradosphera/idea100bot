@@ -53,28 +53,6 @@ function addLog(level: string, message: string) {
   body.scrollTop = body.scrollHeight
 }
 
-// Patch console to capture errors in terminal
-const origError = console.error
-const origWarn = console.warn
-console.error = function (...args: any[]) {
-  const msg = args.map((a) => {
-    if (typeof a === 'string') return a
-    if (a instanceof Error) return `${a.message}${a.stack ? '\n' + a.stack : ''}`
-    try { return JSON.stringify(a) } catch { return String(a) }
-  }).join(' ')
-  addLog('error', msg)
-  origError.apply(console, args)
-}
-console.warn = function (...args: any[]) {
-  const msg = args.map((a) => {
-    if (typeof a === 'string') return a
-    if (a instanceof Error) return `${a.message}${a.stack ? '\n' + a.stack : ''}`
-    try { return JSON.stringify(a) } catch { return String(a) }
-  }).join(' ')
-  addLog('warn', msg)
-  origWarn.apply(console, args)
-}
-
 // Expose globally
 ;(window as any).__debugTerminal_addLog = addLog
 

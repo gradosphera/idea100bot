@@ -6,14 +6,24 @@ const supabaseProxyUrl = import.meta.env.VITE_SUPABASE_PROXY_URL || ''
 const AUTH_TIMEOUT_MS = 60000
 const AUTH_RETRY_DELAY_MS = 1000
 
+// Получаем addLog из window (устанавливается debugTerminal.ts)
+function getAddLog() {
+  return (window as any).__debugTerminal_addLog
+}
+
 /**
  * Forwards auth-miniapp request through the Cloudflare Worker proxy.
  * This is needed because MAX web app can't reach Supabase directly.
  */
 async function proxyAuthFetch(endpoint: string, body: string, signal?: AbortSignal): Promise<Response> {
+  const addLog = getAddLog()
+  addLog?.('info', `[proxyAuthFetch] start`)
+  addLog?.('info', `[proxyAuthFetch] supabaseUrl: ${supabaseUrl || '(empty)'}`)
+  addLog?.('info', `[proxyAuthFetch] proxyUrl: ${supabaseProxyUrl || '(empty)'}`)
+  addLog?.('info', `[proxyAuthFetch] endpoint: ${endpoint}`)
+
   if (!supabaseProxyUrl) {
-    console.log('[auth] proxy: disabled (VITE_SUPABASE_PROXY_URL not set)')
-    console.log('[auth] direct endpoint:', endpoint)
+    addLog?.('info', '[proxyAuthFetch] no proxy — direct fetch')
     try {
       const res = await fetch(endpoint, {
         method: 'POST',
@@ -21,9 +31,10 @@ async function proxyAuthFetch(endpoint: string, body: string, signal?: AbortSign
         body,
         signal,
       })
+      addLog?.('info', `[proxyAuthFetch] direct ok, status: ${res.status}`)
       return res
     } catch (err: any) {
-      console.error('[auth] direct fetch failed:', err?.message || String(err))
+      addLog?.('error', `[proxyAuthFetch] direct fetch error: ${err?.message || String(err)}`)
       throw err
     }
   }
@@ -31,41 +42,38 @@ async function proxyAuthFetch(endpoint: string, body: string, signal?: AbortSign
   const proxyBaseUrl = supabaseProxyUrl.replace(/\/+$/, '')
   const proxyUrl = `${proxyBaseUrl}/api/supabase/proxy?table=__functions__/v1/auth-miniapp`
 
-  console.log('[auth] proxy: enabled')
-  console.log('[auth] proxy url:', proxyUrl)
-  console.log('[auth] supabase endpoint:', endpoint)
+  addLog?.('info', `[proxyAuthFetch] proxy enabled: ${proxyUrl}`)
 
   const headers = new Headers()
   headers.set('Content-Type', 'application/json')
 
   try {
-    console.log('[auth] proxy fetch start...')
+    addLog?.('info', '[proxyAuthFetch] fetching via proxy...')
     const res = await fetch(proxyUrl, {
       method: 'POST',
       headers,
       body,
       signal,
     })
-    console.log('[auth] proxy fetch ok, status:', res.status)
+    addLog?.('info', `[proxyAuthFetch] proxy ok, status: ${res.status}`)
     return res
   } catch (err: any) {
     const msg = err?.message || ''
-    console.error('[auth] proxy fetch error:', msg)
-    console.error('[auth] error stack:', err?.stack)
+    addLog?.('error', `[proxyAuthFetch] proxy error: ${msg}`)
     if (msg.includes('failed to fetch') || msg.includes('NetworkError') || msg.includes('network')) {
-      console.warn('[auth] proxy failed, falling back to direct fetch')
+      addLog?.('warn', '[proxyAuthFetch] falling back to direct fetch')
       try {
-        console.log('[auth] direct fetch start...')
+        addLog?.('info', '[proxyAuthFetch] direct fetch start...')
         const res = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body,
           signal,
         })
-        console.log('[auth] direct fetch ok, status:', res.status)
+        addLog?.('info', `[proxyAuthFetch] direct ok, status: ${res.status}`)
         return res
       } catch (err2: any) {
-        console.error('[auth] direct fetch also failed:', err2?.message || String(err2))
+        addLog?.('error', `[proxyAuthFetch] direct also failed: ${err2?.message || String(err2)}`)
         throw err2
       }
     }
@@ -74,13 +82,14 @@ async function proxyAuthFetch(endpoint: string, body: string, signal?: AbortSign
 }
 
 async function tryAuth(endpoint: string, initData: string, platform: 'telegram' | 'max', signal?: AbortSignal): Promise<AuthResponse> {
-  console.log('[auth] trying:', endpoint)
+  const addLog = getAddLog()
+  addLog?.('info', `[tryAuth] endpoint: ${endpoint}`)
 
   const body = JSON.stringify({ initData, platform })
   const response = await proxyAuthFetch(endpoint, body, signal)
 
   const text = await response.text()
-  console.log('[auth] status:', response.status, 'body:', text.substring(0, 500))
+  addLog?.('info', `[tryAuth] status: ${response.status}, body: ${text.substring(0, 500)}`)
 
   if (!response.ok) {
     let error: { error: string; computed?: string; client?: string; dataCheckStr?: string; paramsCount?: number; firstParams?: any[] }
@@ -90,7 +99,7 @@ async function tryAuth(endpoint: string, initData: string, platform: 'telegram' 
   }
 
   const result: AuthResponse = JSON.parse(text)
-  console.log('[auth] success, user_id:', result.user_id)
+  addLog?.('step', `[tryAuth] success, user_id: ${result.user_id}`)
   return result
 }
 
@@ -98,16 +107,18 @@ export async function postInit(
   initData: string,
   platform: 'telegram' | 'max',
 ): Promise<AuthResponse> {
-  console.log('[auth] platform:', platform, 'initData.length:', initData.length)
-  console.log('[auth] supabaseUrl:', supabaseUrl || '(empty)')
-  console.log('[auth] proxyUrl:', supabaseProxyUrl || '(empty)')
+  const addLog = getAddLog()
+  addLog?.('info', `[postInit] platform: ${platform}, initDataLen: ${initData.length}`)
+  addLog?.('info', `[postInit] supabaseUrl: ${supabaseUrl || '(empty)'}`)
+  addLog?.('info', `[postInit] proxyUrl: ${supabaseProxyUrl || '(empty)'}`)
 
   if (!supabaseUrl) {
+    addLog?.('error', '[postInit] No auth endpoint configured')
     throw new Error('No auth endpoint configured (VITE_SUPABASE_URL required)')
   }
 
   const endpoint = `${supabaseUrl}/functions/v1/auth-miniapp`
-  console.log('[auth] full endpoint:', endpoint)
+  addLog?.('info', `[postInit] full endpoint: ${endpoint}`)
 
   const controller = new AbortController()
   const timeoutId = setTimeout(() => controller.abort(), AUTH_TIMEOUT_MS)
@@ -117,7 +128,7 @@ export async function postInit(
   } catch (error: any) {
     // Retry once on Android if aborted (common WebView issue)
     if (error?.name === 'AbortError' || error?.message?.includes('signal is aborted')) {
-      console.warn('[auth] request aborted, retrying once...')
+      addLog?.('warn', '[postInit] request aborted, retrying once...')
       const controller2 = new AbortController()
       const timeoutId2 = setTimeout(() => controller2.abort(), AUTH_TIMEOUT_MS)
       try {
