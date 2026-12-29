@@ -189,7 +189,9 @@ export default {
         } catch { /* not JSON, leave as-is */ }
       }
 
-      return new Response(data, {
+      // Return as Blob for MAX WebView compatibility
+      // Some WebViews corrupt response stream when body is a string
+      return new Response(new Blob([data]), {
         status: response.status,
         statusText: response.statusText,
         headers: responseHeaders,
