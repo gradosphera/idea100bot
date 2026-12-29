@@ -33,6 +33,11 @@ export function DebugTerminal() {
     })
   }
 
+  // Expose addLog on window for external debugging
+  useEffect(() => {
+    ;(window as any).__debugTerminal_addLog = addLog
+  }, [])
+
   return (
     <div className="debug-terminal">
       <div className="debug-terminal__header">
@@ -53,10 +58,6 @@ export function DebugTerminal() {
           </div>
         ))}
       </div>
-      {/* Expose addLog on window for external debugging */}
-      {typeof window !== 'undefined' && (
-        (window as any).__debugTerminal_addLog = addLog
-      )}
     </div>
   )
 }
