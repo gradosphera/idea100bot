@@ -19,7 +19,7 @@ export function BoardWithDetail({
   onCreate: () => void
 }) {
   const [initiatives, setInitiatives] = useState<Initiative[]>([])
-  const [total, setTotal] = useState(0)
+  const [total, setTotal] = useState(-1)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<number | null>(null)
@@ -28,7 +28,9 @@ export function BoardWithDetail({
   const [sort, setSort] = useState<'rating' | 'newest'>('rating')
   const [query, setQuery] = useState('')
   const [searchActive, setSearchActive] = useState(false)
-  const [nextCursor, setNextCursor] = useState<string | undefined>()
+  const [offset, setOffset] = useState(0)
+  const offsetRef = useRef(offset)
+  useEffect(() => { offsetRef.current = offset }, [offset])
   const [loadingMore, setLoadingMore] = useState(false)
   const boardRef = useRef<HTMLDivElement>(null)
   const initiativesRef = useRef<Initiative[]>([])
@@ -44,25 +46,31 @@ export function BoardWithDetail({
   const trackRef = useRef(track)
   const sortRef = useRef(sort)
   const queryRef = useRef(query)
-  const loadingMoreRef = useRef(loadingMore)
 
   useEffect(() => { myIdeasModeRef.current = myIdeasMode }, [myIdeasMode])
   useEffect(() => { trackRef.current = track }, [track])
   useEffect(() => { sortRef.current = sort }, [sort])
   useEffect(() => { queryRef.current = query }, [query])
-  useEffect(() => { loadingMoreRef.current = loadingMore }, [loadingMore])
+  const userIdRef = useRef(user.user_id)
+  useEffect(() => { userIdRef.current = user.user_id }, [user.user_id])
 
   // Guard to prevent parallel requests
   const requestInProgress = useRef(false)
+  const pageLoading = useRef(false) // sync guard for pagination
 
-  const loadInitiatives = useCallback(async (cursor?: string) => {
+  const loadInitiatives = useCallback(async (pageOffset?: number) => {
     // Guard: skip if a non-pagination request is already in flight
-    if (!cursor && requestInProgress.current) return
-    // Guard: skip pagination if already loading more (read current state via ref)
-    if (cursor && loadingMoreRef.current) return
+    if (pageOffset === undefined && requestInProgress.current) return
+    // Guard: skip pagination if already loading more (sync check)
+    if (pageOffset !== undefined && pageLoading.current) return
+
+    if (pageOffset === undefined) {
+      requestInProgress.current = true
+    }
 
     try {
-      if (cursor) {
+      if (pageOffset !== undefined) {
+        pageLoading.current = true
         setLoadingMore(true)
       } else {
         setLoading(true)
@@ -77,51 +85,51 @@ export function BoardWithDetail({
 
       if (currentMyIdeasMode) {
         const result = await listUserInitiatives(
-          user.user_id,
+          userIdRef.current,
           currentTrack !== 'all' ? currentTrack : undefined,
         )
         setInitiatives(result)
         setTotal(result.length)
-        setNextCursor(undefined)
+        setOffset(0)
       } else {
+        const currentOffset = pageOffset !== undefined ? pageOffset : currentInitiatives.length
         const result = await listInitiatives(
           currentTrack !== 'all' ? currentTrack : undefined,
           currentSort,
           currentQuery,
           10,
-          cursor,
-          cursor ? currentInitiatives[currentInitiatives.length - 1]?.id : undefined,
+          currentOffset,
         )
-        // Deduplicate by id before appending
-        const prevIds = new Set(currentInitiatives.map((i) => i.id))
-        const newItems = result.items.filter((item) => !prevIds.has(item.id))
-        setInitiatives((prev) => cursor && newItems.length > 0 ? [...prev, ...newItems] : result.items)
+        setInitiatives((prev) => pageOffset !== undefined ? [...prev, ...result.items] : result.items)
         setTotal(result.total)
-        setNextCursor(result.next_cursor)
+        setOffset(result.next_offset)
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Ошибка загрузки')
     } finally {
       setLoading(false)
       setLoadingMore(false)
-      if (!cursor) {
+      if (pageOffset !== undefined) {
+        pageLoading.current = false
+      }
+      if (pageOffset === undefined) {
         requestInProgress.current = false
       }
     }
-  }, [user.user_id])
+  }, [])
 
   useEffect(() => {
     if (active) {
       requestInProgress.current = false
       loadInitiatives()
     }
-  }, [active, loadInitiatives])
+  }, [active])
 
   const loadMore = useCallback(() => {
-    if (nextCursor && !loadingMoreRef.current && !requestInProgress.current) {
-      loadInitiatives(nextCursor)
+    if (offsetRef.current !== undefined && !pageLoading.current && !requestInProgress.current) {
+      loadInitiatives(offsetRef.current)
     }
-  }, [nextCursor, loadInitiatives])
+  }, [])
 
   const handleOpenCard = useCallback((initiative: Initiative) => {
     setSelectedId(initiative.id)
@@ -136,24 +144,24 @@ export function BoardWithDetail({
     setSearchActive(true)
     requestInProgress.current = false
     loadInitiatives()
-  }, [loadInitiatives])
+  }, [])
 
   const handleResetSearch = useCallback(() => {
     setQuery('')
     setSearchActive(false)
     requestInProgress.current = false
     loadInitiatives()
-  }, [loadInitiatives])
+  }, [])
 
-  // IntersectionObserver для автоподгрузки при скролле
+  // IntersectionObserver for infinite scroll
   const sentinelRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (!sentinelRef.current || !nextCursor || loadingMoreRef.current || requestInProgress.current) return
+    if (offset === undefined || !sentinelRef.current || !boardRef.current) return
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0].isIntersecting && !loadingMoreRef.current && !requestInProgress.current) {
+        if (entries[0].isIntersecting && !pageLoading.current && !requestInProgress.current) {
           loadMore()
         }
       },
@@ -162,7 +170,7 @@ export function BoardWithDetail({
 
     observer.observe(sentinelRef.current)
     return () => observer.disconnect()
-  }, [nextCursor, loadMore])
+  }, [offset, loadMore])
 
   const selectedInitiative = initiatives.find((i) => i.id === selectedId)
 
@@ -334,7 +342,7 @@ export function BoardWithDetail({
                 />
               ))}
             </div>
-            {nextCursor && (
+            {offset !== undefined && (
             <div className="board-load-sentinel" ref={sentinelRef}>
               {loadingMore && (
                 <div className="feed-skeleton" role="status">

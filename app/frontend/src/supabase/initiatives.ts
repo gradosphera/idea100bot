@@ -88,22 +88,14 @@ export async function listInitiatives(
   _sort: 'rating' | 'newest' = 'rating',
   query = '',
   limit: number = PAGE_SIZE,
-  cursor?: string,
-  cursorId?: number,
-): Promise<{ items: Initiative[]; total: number; next_cursor?: string; next_id?: number }> {
+  offset: number = 0,
+): Promise<{ items: Initiative[]; total: number; next_offset?: number }> {
   let queryBuilder = supabase
     .from('initiatives')
     .select('*')
     .order('created_at', { ascending: false })
     .limit(limit)
-
-  if (cursor) {
-    // Используем gt (строго больше) вместо gte, чтобы не дублировать последнюю запись предыдущей страницы.
-    // Добавляем secondary filter по id для корректной работы при одинаковых created_at.
-    queryBuilder = queryBuilder
-      .gt('created_at', cursor)
-      .filter('id', 'gt', String(cursorId || 0))
-  }
+    .range(offset, offset + limit - 1)
 
   if (track) {
     queryBuilder = queryBuilder.eq('track', track)
@@ -122,11 +114,29 @@ export async function listInitiatives(
 
   const items = (initData || []) as Initiative[]
 
+  // Get real total count with the same filters (no offset)
+  let countBuilder = supabase
+    .from('initiatives')
+    .select('id', { count: 'exact' })
+
+  if (track) {
+    countBuilder = countBuilder.eq('track', track)
+  }
+  countBuilder = countBuilder.eq('moderator_status', 'approved')
+
+  if (query) {
+    countBuilder = countBuilder.ilike('title', `%${query}%`)
+  }
+
+  const { count, error: countError } = await countBuilder
+  if (countError) {
+    console.error('[listInitiatives] count query failed:', countError)
+  }
+
   return {
     items,
-    total: items.length,
-    next_cursor: items.length > 0 ? items[items.length - 1].created_at : undefined,
-    next_id: items.length > 0 ? items[items.length - 1].id : undefined,
+    total: count ?? items.length,
+    next_offset: items.length > 0 ? offset + items.length : undefined,
   }
 }
 

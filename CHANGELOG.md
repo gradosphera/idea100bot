@@ -10,6 +10,7 @@
 ## [Unreleased]
 
 ### Добавлено
+
 - Интеграция с Supabase: инициативы, трекеры, TON-кошелёк
 - Миграции БД: таблицы `initiatives`, `initiative_votes`, `initiative_comments`, `bot_users`
 - Кросс-платформенный адаптер `platformBridge.ts` для Telegram и MAX
@@ -18,6 +19,13 @@
 - Система аутентификации через Supabase Edge Functions
 - GitHub Pages деплой через Actions
 - Cloudflare Worker прокси для Supabase REST API
+- **Стабилизация loadInitiatives** — useRef-паттерн для state-значений, requestInProgress guard, стабильная useCallback-identity
+- **Увеличение лимита пагинации** — 20→10 элементов, соответствие PAGE_SIZE
+- **LoadingScreen full height** — 100dvh вместо 100% для корректной работы на мобильных
+- **Увеличение таймаутов** — proxy 15s→30s, auth 30s→60s, глобальный 120s→180s
+- **Тёмная тема для пустых состояний** — фон `.board-state` и `.board-state--empty` в dark mode
+- **UX долгой загрузки** — пульсирующий подзаголовок на LoadingScreen
+- **Защита от дублирования IntersectionObserver** — проверка loadingMoreRef и requestInProgress в observer callback
 
 ### Исправлено
 
