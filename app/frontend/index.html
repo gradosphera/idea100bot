@@ -63,6 +63,26 @@
         padding: 1px 6px;
         border-radius: 8px;
       }
+      #debug-terminal-actions {
+        display: flex;
+        gap: 4px;
+        align-items: center;
+      }
+      .debug-btn {
+        background: rgba(255,255,255,0.08);
+        border: none;
+        color: #8e8e93;
+        font-size: 10px;
+        padding: 2px 6px;
+        border-radius: 4px;
+        cursor: pointer;
+        line-height: 1;
+        font-family: inherit;
+      }
+      .debug-btn:hover, .debug-btn:active {
+        background: rgba(255,255,255,0.15);
+        color: #c8c8c8;
+      }
       #debug-terminal-body {
         overflow-y: auto;
         flex: 1;
@@ -97,6 +117,10 @@
       <div id="debug-terminal-header">
         <span id="debug-terminal-title">Debug</span>
         <span id="debug-terminal-count">0</span>
+        <div id="debug-terminal-actions">
+          <button class="debug-btn" id="debug-btn-copy" title="Копировать">📋</button>
+          <button class="debug-btn" id="debug-btn-collapse" title="Свернуть">▼</button>
+        </div>
       </div>
       <div id="debug-terminal-body"></div>
     </div>
