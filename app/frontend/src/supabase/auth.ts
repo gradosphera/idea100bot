@@ -197,17 +197,25 @@ async function doFetch(url: string, body: string, label: string): Promise<{ ok: 
 
   let text: string
   try {
-    const json = await res.json()
-    text = JSON.stringify(json)
-    addLog?.('info', `[proxyAuthFetch] ${label} json() ok, bodyLen: ${text.length}`)
+    // Try arrayBuffer first (fastest)
+    const buf = await res.arrayBuffer()
+    text = new TextDecoder().decode(buf)
+    addLog?.('info', `[proxyAuthFetch] ${label} arrayBuffer ok, bodyLen: ${text.length}`)
   } catch (err: any) {
-    addLog?.('error', `[proxyAuthFetch] ${label} json() failed: ${err?.message || String(err)}`)
+    addLog?.('error', `[proxyAuthFetch] ${label} arrayBuffer failed: ${err?.message || String(err)}`)
     try {
-      text = await res.text()
-      addLog?.('info', `[proxyAuthFetch] ${label} text() ok, bodyLen: ${text.length}`)
+      const json = await res.json()
+      text = JSON.stringify(json)
+      addLog?.('info', `[proxyAuthFetch] ${label} json() ok, bodyLen: ${text.length}`)
     } catch (err2: any) {
-      addLog?.('error', `[proxyAuthFetch] ${label} text() failed: ${err2?.message || String(err2)}`)
-      throw new Error(`Cannot read ${label} response body: ${err?.message || 'unknown'}`)
+      addLog?.('error', `[proxyAuthFetch] ${label} json() failed: ${err2?.message || String(err2)}`)
+      try {
+        text = await res.text()
+        addLog?.('info', `[proxyAuthFetch] ${label} text() ok, bodyLen: ${text.length}`)
+      } catch (err3: any) {
+        addLog?.('error', `[proxyAuthFetch] ${label} text() failed: ${err3?.message || String(err3)}`)
+        throw new Error(`Cannot read ${label} response body: ${err?.message || 'unknown'}`)
+      }
     }
   }
 
