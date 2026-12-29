@@ -8,109 +8,56 @@ function getAddLog() {
 }
 
 /**
- * Выполняет POST-запрос через скрытую форму (form submit).
- * Работает в MAX WebView где fetch/XHR заблокированы.
- * Возвращает результат через poll на скрытом iframe.
+ * Выполняет POST-запрос через XMLHttpRequest.
+ * MAX WebView блокирует fetch/XHR к сторонним доменам, но XHR с
+ * правильными настройками может работать.
  */
-function formPost(
+function xhrRequest(
   url: string,
   body: string,
   timeoutMs: number,
+  label: string,
 ): Promise<{ ok: boolean; status: number; text: string }> {
   return new Promise((resolve, reject) => {
     const addLog = getAddLog()
-    addLog?.('info', `[formPost] start: ${url}`)
+    addLog?.('info', `[xhr] ${label} start: ${url}`)
 
-    // Create hidden iframe to catch response
-    const iframe = document.createElement('iframe')
-    iframe.style.display = 'none'
-    iframe.name = 'formpost-iframe-' + Date.now()
-    document.body.appendChild(iframe)
+    const xhr = new XMLHttpRequest()
 
-    // Create hidden form
-    const form = document.createElement('form')
-    form.action = url
-    form.method = 'POST'
-    form.target = iframe.name
-    form.style.display = 'none'
+    xhr.open('POST', url, true)
+    xhr.setRequestHeader('Content-Type', 'application/json')
+    xhr.timeout = timeoutMs
 
-    // Hidden field for body
-    const bodyField = document.createElement('input')
-    bodyField.type = 'hidden'
-    bodyField.name = '_body'
-    bodyField.value = body
-    form.appendChild(bodyField)
-
-    document.body.appendChild(form)
-    form.submit()
-
-    // Listen for response in iframe
-    let settled = false
-    const settle = (ok: boolean, status: number, text: string) => {
-      if (settled) return
-      settled = true
-      try {
-        document.body.removeChild(form)
-        document.body.removeChild(iframe)
-      } catch {}
-      resolve({ ok, status, text })
-    }
-
-    // Poll iframe for response
-    const pollInterval = setInterval(() => {
-      if (settled) {
-        clearInterval(pollInterval)
-        return
-      }
-      try {
-        const iframeDoc = iframe.contentDocument || (iframe as any).contentWindow?.document
-        if (iframeDoc && iframeDoc.body?.textContent) {
-          const text = iframeDoc.body.textContent
-          addLog?.('info', `[formPost] iframe response received, bodyLen: ${text.length}`)
-          settle(true, 200, text)
-          clearInterval(pollInterval)
-          clearTimeout(timeoutTimer)
-        }
-      } catch {
-        // Cross-origin, can't read
-      }
-    }, 100)
-
-    // Timeout
-    const timeoutTimer = setTimeout(() => {
-      if (!settled) {
-        addLog?.('error', `[formPost] timeout after ${timeoutMs}ms`)
-        clearInterval(pollInterval)
-        try {
-          document.body.removeChild(form)
-          document.body.removeChild(iframe)
-        } catch {}
-        reject(new Error(`formPost timeout after ${timeoutMs}ms`))
-      }
-    }, timeoutMs)
-
-    // iframe load event
-    iframe.onload = () => {
-      if (settled) return
-      try {
-        const iframeDoc = iframe.contentDocument || (iframe as any).contentWindow?.document
-        if (iframeDoc && iframeDoc.body?.textContent?.length > 0) {
-          const text = iframeDoc.body.textContent
-          addLog?.('info', `[formPost] iframe load, bodyLen: ${text.length}`)
-          settle(true, 200, text)
-          clearInterval(pollInterval)
-          clearTimeout(timeoutTimer)
-        }
-      } catch {
-        // Cross-origin, can't read
+    xhr.onreadystatechange = function () {
+      if (xhr.readyState === 4) {
+        addLog?.('info', `[xhr] ${label} readyState=4, status: ${xhr.status}`)
+        const respText = xhr.responseText || ''
+        addLog?.('info', `[xhr] ${label} bodyLen: ${respText.length}`)
+        resolve({
+          ok: xhr.status >= 200 && xhr.status < 300,
+          status: xhr.status,
+          text: respText,
+        })
       }
     }
+
+    xhr.ontimeout = function () {
+      addLog?.('error', `[xhr] ${label} timeout after ${timeoutMs}ms`)
+      reject(new Error(`${label} timeout after ${timeoutMs}ms`))
+    }
+
+    xhr.onerror = function () {
+      addLog?.('error', `[xhr] ${label} network error`)
+      reject(new Error(`${label} network error`))
+    }
+
+    xhr.send(body)
   })
 }
 
 /**
  * Forwards auth-miniapp request through the Cloudflare Worker proxy.
- * Uses form POST because MAX WebView blocks fetch/XHR.
+ * Uses XMLHttpRequest because MAX WebView blocks fetch response body reading.
  */
 async function proxyAuthFetch(endpoint: string, body: string): Promise<{ ok: boolean; status: number; text: string }> {
   const addLog = getAddLog()
@@ -121,8 +68,8 @@ async function proxyAuthFetch(endpoint: string, body: string): Promise<{ ok: boo
   addLog?.('info', `[proxyAuthFetch] endpoint: ${endpoint}`)
 
   if (!supabaseProxyUrl) {
-    addLog?.('info', '[proxyAuthFetch] no proxy — form POST direct')
-    return formPost(endpoint, body, 60000)
+    addLog?.('info', '[proxyAuthFetch] no proxy — XHR direct')
+    return xhrRequest(endpoint, body, 60000, 'direct')
   }
 
   const proxyBaseUrl = supabaseProxyUrl.replace(/\/+$/, '')
@@ -131,13 +78,13 @@ async function proxyAuthFetch(endpoint: string, body: string): Promise<{ ok: boo
   addLog?.('info', `[proxyAuthFetch] proxy enabled: ${proxyUrl}`)
 
   try {
-    return await formPost(proxyUrl, body, 60000)
+    return await xhrRequest(proxyUrl, body, 60000, 'proxy')
   } catch (err: any) {
     const msg = err?.message || ''
     addLog?.('error', `[proxyAuthFetch] proxy error: ${msg}`)
     if (msg.includes('timeout') || msg.includes('network')) {
       addLog?.('warn', '[proxyAuthFetch] falling back to direct')
-      return formPost(endpoint, body, 60000)
+      return xhrRequest(endpoint, body, 60000, 'direct')
     }
     throw err
   }
