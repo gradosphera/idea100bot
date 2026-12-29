@@ -19,23 +19,48 @@ async function maxSdkRequest(url: string, body: string): Promise<{ ok: boolean; 
   addLog?.('info', '[maxSdk] trying MAX SDK transport/requestController...')
 
   // Method 1: webApp.transport.request
-  if (webApp?.transport?.request) {
-    addLog?.('info', '[maxSdk] using webApp.transport.request')
-    try {
-      const result = await webApp.transport.request({
-        method: 'POST',
-        url,
-        headers: { 'Content-Type': 'application/json' },
-        data: body,
-      })
-      addLog?.('info', `[maxSdk] transport.request ok: status=${result?.status}, bodyLen=${(result?.data || result?.text || '').length}`)
-      return {
-        ok: result?.status >= 200 && result?.status < 300,
-        status: result?.status || 0,
-        text: result?.data || result?.text || '',
+  if (webApp?.transport) {
+    addLog?.('info', '[maxSdk] using webApp.transport, keys: ' + Object.keys(webApp.transport).join(', '))
+    if (webApp.transport.request) {
+      addLog?.('info', '[maxSdk] using webApp.transport.request')
+      try {
+        const result = await webApp.transport.request({
+          method: 'POST',
+          url,
+          headers: { 'Content-Type': 'application/json' },
+          data: body,
+        })
+        addLog?.('info', `[maxSdk] transport.request ok: status=${result?.status}, bodyLen=${(result?.data || result?.text || '').length}`)
+        return {
+          ok: result?.status >= 200 && result?.status < 300,
+          status: result?.status || 0,
+          text: result?.data || result?.text || '',
+        }
+      } catch (err: any) {
+        addLog?.('error', `[maxSdk] transport.request failed: ${err?.message || String(err)}`)
       }
-    } catch (err: any) {
-      addLog?.('error', `[maxSdk] transport.request failed: ${err?.message || String(err)}`)
+    }
+    // Try other possible methods on transport
+    for (const key of ['sendRequest', 'fetch', 'post', 'get', 'http', 'send']) {
+      if (typeof (webApp.transport as any)[key] === 'function') {
+        addLog?.('info', `[maxSdk] trying transport.${key}...`)
+        try {
+          const result = await (webApp.transport as any)[key]({
+            method: 'POST',
+            url,
+            headers: { 'Content-Type': 'application/json' },
+            data: body,
+          })
+          addLog?.('info', `[maxSdk] transport.${key} ok: status=${result?.status}, bodyLen=${(result?.data || result?.text || '').length}`)
+          return {
+            ok: result?.status >= 200 && result?.status < 300,
+            status: result?.status || 0,
+            text: result?.data || result?.text || '',
+          }
+        } catch (err: any) {
+          addLog?.('warn', `[maxSdk] transport.${key} failed: ${err?.message || String(err)}`)
+        }
+      }
     }
   }
 
