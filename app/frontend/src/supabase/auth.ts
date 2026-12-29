@@ -11,32 +11,60 @@ function getAddLog() {
   return (window as any).__debugTerminal_addLog
 }
 
+interface FetchResult {
+  ok: boolean
+  status: number
+  text: string
+}
+
 /**
  * Forwards auth-miniapp request through the Cloudflare Worker proxy.
  * This is needed because MAX web app can't reach Supabase directly.
+ * Reads body immediately to avoid MAX WebView stream corruption.
  */
-async function proxyAuthFetch(endpoint: string, body: string, signal?: AbortSignal): Promise<Response> {
+async function proxyAuthFetch(endpoint: string, body: string, signal?: AbortSignal): Promise<FetchResult> {
   const addLog = getAddLog()
   addLog?.('info', `[proxyAuthFetch] start`)
   addLog?.('info', `[proxyAuthFetch] supabaseUrl: ${supabaseUrl || '(empty)'}`)
   addLog?.('info', `[proxyAuthFetch] proxyUrl: ${supabaseProxyUrl || '(empty)'}`)
   addLog?.('info', `[proxyAuthFetch] endpoint: ${endpoint}`)
 
-  if (!supabaseProxyUrl) {
-    addLog?.('info', '[proxyAuthFetch] no proxy — direct fetch')
+  async function doFetch(url: string, label: string): Promise<FetchResult> {
+    addLog?.('info', `[proxyAuthFetch] ${label} fetch start...`)
     try {
-      const res = await fetch(endpoint, {
+      const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body,
         signal,
       })
-      addLog?.('info', `[proxyAuthFetch] direct ok, status: ${res.status}`)
-      return res
+      // Read body IMMEDIATELY before stream can be corrupted
+      let text: string
+      try {
+        text = await res.text()
+        addLog?.('info', `[proxyAuthFetch] ${label} ok, status: ${res.status}, bodyLen: ${text.length}`)
+      } catch (err: any) {
+        addLog?.('error', `[proxyAuthFetch] ${label} text() failed: ${err?.message || String(err)}`)
+        // Fallback: try blob
+        try {
+          const blob = await res.blob()
+          text = await blob.text()
+          addLog?.('info', `[proxyAuthFetch] ${label} blob ok, bodyLen: ${text.length}`)
+        } catch (err2: any) {
+          addLog?.('error', `[proxyAuthFetch] ${label} blob also failed: ${err2?.message || String(err2)}`)
+          throw new Error(`Cannot read ${label} response body: ${err?.message || 'unknown'}`)
+        }
+      }
+      return { ok: res.ok, status: res.status, text }
     } catch (err: any) {
-      addLog?.('error', `[proxyAuthFetch] direct fetch error: ${err?.message || String(err)}`)
+      addLog?.('error', `[proxyAuthFetch] ${label} error: ${err?.message || String(err)}`)
       throw err
     }
+  }
+
+  if (!supabaseProxyUrl) {
+    addLog?.('info', '[proxyAuthFetch] no proxy — direct fetch')
+    return doFetch(endpoint, 'direct')
   }
 
   const proxyBaseUrl = supabaseProxyUrl.replace(/\/+$/, '')
@@ -44,38 +72,14 @@ async function proxyAuthFetch(endpoint: string, body: string, signal?: AbortSign
 
   addLog?.('info', `[proxyAuthFetch] proxy enabled: ${proxyUrl}`)
 
-  const headers = new Headers()
-  headers.set('Content-Type', 'application/json')
-
   try {
-    addLog?.('info', '[proxyAuthFetch] fetching via proxy...')
-    const res = await fetch(proxyUrl, {
-      method: 'POST',
-      headers,
-      body,
-      signal,
-    })
-    addLog?.('info', `[proxyAuthFetch] proxy ok, status: ${res.status}`)
-    return res
+    return await doFetch(proxyUrl, 'proxy')
   } catch (err: any) {
     const msg = err?.message || ''
     addLog?.('error', `[proxyAuthFetch] proxy error: ${msg}`)
     if (msg.includes('failed to fetch') || msg.includes('NetworkError') || msg.includes('network')) {
       addLog?.('warn', '[proxyAuthFetch] falling back to direct fetch')
-      try {
-        addLog?.('info', '[proxyAuthFetch] direct fetch start...')
-        const res = await fetch(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body,
-          signal,
-        })
-        addLog?.('info', `[proxyAuthFetch] direct ok, status: ${res.status}`)
-        return res
-      } catch (err2: any) {
-        addLog?.('error', `[proxyAuthFetch] direct also failed: ${err2?.message || String(err2)}`)
-        throw err2
-      }
+      return doFetch(endpoint, 'direct')
     }
     throw err
   }
@@ -86,34 +90,13 @@ async function tryAuth(endpoint: string, initData: string, platform: 'telegram' 
   addLog?.('info', `[tryAuth] endpoint: ${endpoint}`)
 
   const body = JSON.stringify({ initData, platform })
-  const response = await proxyAuthFetch(endpoint, body, signal)
+  const { ok, status, text } = await proxyAuthFetch(endpoint, body, signal)
 
-  addLog?.('info', `[tryAuth] response ok: ${response.ok}, status: ${response.status}`)
-  addLog?.('info', `[tryAuth] response headers: ${[...response.headers.entries()].map(([k,v]) => `${k}=${v}`).join('; ')}`)
+  addLog?.('info', `[tryAuth] status: ${status}, body (first 500): ${text.substring(0, 500)}`)
 
-  // MAX WebView may block response.text() — try alternative methods
-  let text: string
-  try {
-    text = await response.text()
-    addLog?.('info', `[tryAuth] response.text() ok, length: ${text.length}`)
-  } catch (err: any) {
-    addLog?.('error', `[tryAuth] response.text() failed: ${err?.message || String(err)}`)
-    // Try arrayBuffer
-    try {
-      const buf = await response.arrayBuffer()
-      text = new TextDecoder().decode(buf)
-      addLog?.('info', `[tryAuth] arrayBuffer ok, length: ${text.length}`)
-    } catch (err2: any) {
-      addLog?.('error', `[tryAuth] arrayBuffer also failed: ${err2?.message || String(err2)}`)
-      throw new Error(`Failed to read response body: ${err?.message || 'unknown'}`)
-    }
-  }
-
-  addLog?.('info', `[tryAuth] body (first 500): ${text.substring(0, 500)}`)
-
-  if (!response.ok) {
+  if (!ok) {
     let error: { error: string; computed?: string; client?: string; dataCheckStr?: string; paramsCount?: number; firstParams?: any[] }
-    try { error = JSON.parse(text) } catch { error = { error: `${response.status} ${text.substring(0, 200)}` } }
+    try { error = JSON.parse(text) } catch { error = { error: `${status} ${text.substring(0, 200)}` } }
     const detail = error.computed ? `\ncomputed: ${error.computed}\nclient: ${error.client}\ndataCheckStr: ${error.dataCheckStr}\nparams: ${JSON.stringify(error.firstParams)}` : ''
     throw new Error(`[${endpoint}] ${error.error || 'Auth failed'}${detail}`)
   }
