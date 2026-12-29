@@ -8,118 +8,68 @@ function getAddLog() {
 }
 
 /**
- * Выполняет HTTP запрос через MAX SDK transport.webviewBridge.
- * MAX WebView блокирует fetch/XHR — только нативный мост работает.
+ * MAX WebView полностью изолирован — fetch/XHR заблокированы.
+ * MAX SDK transport не имеет HTTP API — только event-based API.
+ * Используем openLink для перенаправления на Cloudflare Worker.
  */
-function maxBridgeRequest(
-  url: string,
-  body: string,
-  timeoutMs: number,
-  label: string,
-): Promise<{ ok: boolean; status: number; text: string }> {
+function maxRedirectAuth(
+  initData: string,
+  platform: 'telegram' | 'max',
+): Promise<AuthResponse> {
   return new Promise((resolve, reject) => {
     const addLog = getAddLog()
     const anyWindow = window as any
     const webApp = anyWindow.WebApp
-    const transport = webApp?.transport
 
-    addLog?.('info', `[maxBridge] ${label} start: ${url}`)
-    addLog?.('info', `[maxBridge] ${label} transport type: ${typeof transport}`)
-    addLog?.('info', `[maxBridge] ${label} transport keys: ${Object.keys(transport || {}).join(', ')}`)
+    addLog?.('info', '[maxRedirect] starting redirect auth...')
 
-    if (!transport) {
-      addLog?.('error', `[maxBridge] ${label} no transport`)
-      reject(new Error('No transport'))
+    // Build redirect URL
+    const redirectUrl = `${supabaseProxyUrl}/api/auth-miniapp?initData=${encodeURIComponent(initData)}&platform=${platform}`
+    addLog?.('info', `[maxRedirect] redirecting to: ${redirectUrl}`)
+
+    // Try openLink first (returns Promise<boolean>)
+    if (webApp?.openLink) {
+      addLog?.('info', '[maxRedirect] using openLink...')
+      webApp.openLink(redirectUrl).then((opened: boolean) => {
+        addLog?.('info', `[maxRedirect] openLink result: ${opened}`)
+        if (!opened) {
+          addLog?.('error', '[maxRedirect] openLink failed')
+          reject(new Error('openLink failed'))
+        }
+      }).catch((err: any) => {
+        addLog?.('error', `[maxRedirect] openLink error: ${err?.message || String(err)}`)
+        reject(err)
+      })
       return
     }
 
-    // Variables shared between tryNextMethod and timeout
-    let bridgeResolved = false
-    let timeoutTimer: ReturnType<typeof setTimeout> | null = null
-
-    // Try different transport methods
-    const methods = ['webviewBridge', 'messageCallback', 'sendEvent', 'call', 'invoke', 'request']
-    let methodIndex = 0
-
-    function tryNextMethod() {
-      if (methodIndex >= methods.length) {
-        addLog?.('error', `[maxBridge] ${label} no working method found`)
-        reject(new Error('No working transport method'))
-        return
-      }
-
-      const methodName = methods[methodIndex]
-      methodIndex++
-
-      const method = (transport as any)[methodName]
-      if (typeof method !== 'function') {
-        addLog?.('info', `[maxBridge] ${label} ${methodName} is not a function`)
-        tryNextMethod()
-        return
-      }
-
-      addLog?.('info', `[maxBridge] ${label} trying transport.${methodName}...`)
-
-      // Set up response listener before calling
-      const listenerKey = `maxbridge_${Date.now()}_${Math.random().toString(36).slice(2)}`
-
-      const handleMessage = (event: MessageEvent) => {
-        if (bridgeResolved) return
-        const data = event.data
-        if (typeof data === 'object' && data !== null) {
-          // Check if this is our bridge response
-          if (data.__maxBridge === listenerKey || data.type === listenerKey || data.method === methodName) {
-            bridgeResolved = true
-            addLog?.('info', `[maxBridge] ${label} ${methodName} response:`, JSON.stringify(data).substring(0, 500))
-            const text = typeof data === 'string' ? data : JSON.stringify(data)
-            resolve({ ok: true, status: 200, text })
-            anyWindow.removeEventListener('message', handleMessage)
-            if (timeoutTimer) clearTimeout(timeoutTimer)
-          }
-        }
-      }
-
-      anyWindow.addEventListener('message', handleMessage)
-
-      // Call the method
-      try {
-        // Try different argument patterns
-        const callPatterns = [
-          // Pattern 1: { method: 'POST', url, data, headers }
-          { method: 'POST', url, data: body, headers: { 'Content-Type': 'application/json' }, __maxBridge: listenerKey },
-          // Pattern 2: { action: 'http', url, method, body, headers }
-          { action: 'http', url, method: 'POST', body, headers: { 'Content-Type': 'application/json' }, __maxBridge: listenerKey },
-          // Pattern 3: { type: 'fetch', url, method, data }
-          { type: 'fetch', url, method: 'POST', data: body, __maxBridge: listenerKey },
-          // Pattern 4: simple string URL
-          url,
-          // Pattern 5: { url, method: 'POST', body }
-          { url, method: 'POST', body },
-        ]
-
-        const args = callPatterns[methodIndex % callPatterns.length]
-        method.call(transport, args)
-      } catch (err: any) {
-        addLog?.('error', `[maxBridge] ${label} ${methodName} call failed: ${err?.message || String(err)}`)
-        tryNextMethod()
-      }
+    // Fallback: openMaxLink
+    if (webApp?.openMaxLink) {
+      addLog?.('info', '[maxRedirect] using openMaxLink...')
+      webApp.openMaxLink(redirectUrl).then(() => {
+        addLog?.('info', '[maxRedirect] openMaxLink done')
+      }).catch((err: any) => {
+        addLog?.('error', `[maxRedirect] openMaxLink error: ${err?.message || String(err)}`)
+        reject(err)
+      })
+      return
     }
 
-    tryNextMethod()
-
-    // Timeout
-    timeoutTimer = setTimeout(() => {
-      if (!bridgeResolved) {
-        addLog?.('error', `[maxBridge] ${label} timeout after ${timeoutMs}ms`)
-        reject(new Error(`${label} timeout after ${timeoutMs}ms`))
-      }
-    }, timeoutMs)
+    // Fallback: window.open
+    addLog?.('info', '[maxRedirect] using window.open...')
+    const w = window.open(redirectUrl, '_blank')
+    if (w) {
+      addLog?.('info', '[maxRedirect] window.open succeeded')
+    } else {
+      addLog?.('error', '[maxRedirect] window.open failed')
+      reject(new Error('window.open failed'))
+    }
   })
 }
 
 /**
  * Forwards auth-miniapp request through the Cloudflare Worker proxy.
- * Uses MAX SDK transport bridge because MAX WebView blocks all HTTP.
+ * Uses openLink redirect because MAX WebView blocks all HTTP.
  */
 async function proxyAuthFetch(endpoint: string, body: string): Promise<{ ok: boolean; status: number; text: string }> {
   const addLog = getAddLog()
@@ -130,8 +80,8 @@ async function proxyAuthFetch(endpoint: string, body: string): Promise<{ ok: boo
   addLog?.('info', `[proxyAuthFetch] endpoint: ${endpoint}`)
 
   if (!supabaseProxyUrl) {
-    addLog?.('info', '[proxyAuthFetch] no proxy — bridge direct')
-    return maxBridgeRequest(endpoint, body, 60000, 'direct')
+    addLog?.('info', '[proxyAuthFetch] no proxy — redirect auth')
+    return redirectAuth(endpoint, body)
   }
 
   const proxyBaseUrl = supabaseProxyUrl.replace(/\/+$/, '')
@@ -139,15 +89,23 @@ async function proxyAuthFetch(endpoint: string, body: string): Promise<{ ok: boo
 
   addLog?.('info', `[proxyAuthFetch] proxy enabled: ${proxyUrl}`)
 
+  return await redirectAuth(proxyUrl, body)
+}
+
+async function redirectAuth(url: string, body: string): Promise<{ ok: boolean; status: number; text: string }> {
+  const addLog = getAddLog()
+  addLog?.('info', '[redirectAuth] using redirect method...')
+
+  // Parse body to get initData and platform
+  const bodyObj = JSON.parse(body)
+  const { initData, platform } = bodyObj
+
   try {
-    return await maxBridgeRequest(proxyUrl, body, 60000, 'proxy')
+    const result = await maxRedirectAuth(initData, platform)
+    addLog?.('info', `[redirectAuth] success, user_id: ${result.user_id}`)
+    return { ok: true, status: 200, text: JSON.stringify(result) }
   } catch (err: any) {
-    const msg = err?.message || ''
-    addLog?.('error', `[proxyAuthFetch] proxy error: ${msg}`)
-    if (msg.includes('timeout') || msg.includes('No transport') || msg.includes('No working')) {
-      addLog?.('warn', '[proxyAuthFetch] falling back to direct')
-      return maxBridgeRequest(endpoint, body, 60000, 'direct')
-    }
+    addLog?.('error', `[redirectAuth] failed: ${err?.message || String(err)}`)
     throw err
   }
 }
