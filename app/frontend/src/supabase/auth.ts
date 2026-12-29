@@ -13,32 +13,61 @@ const AUTH_RETRY_DELAY_MS = 1000
 async function proxyAuthFetch(endpoint: string, body: string, signal?: AbortSignal): Promise<Response> {
   if (!supabaseProxyUrl) {
     console.log('[auth] proxy: disabled (VITE_SUPABASE_PROXY_URL not set)')
-    return fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal })
+    console.log('[auth] direct endpoint:', endpoint)
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body,
+        signal,
+      })
+      return res
+    } catch (err: any) {
+      console.error('[auth] direct fetch failed:', err?.message || String(err))
+      throw err
+    }
   }
 
   const proxyBaseUrl = supabaseProxyUrl.replace(/\/+$/, '')
   const proxyUrl = `${proxyBaseUrl}/api/supabase/proxy?table=__functions__/v1/auth-miniapp`
 
-  console.log('[auth] proxy: enabled', proxyUrl)
+  console.log('[auth] proxy: enabled')
+  console.log('[auth] proxy url:', proxyUrl)
+  console.log('[auth] supabase endpoint:', endpoint)
 
   const headers = new Headers()
   headers.set('Content-Type', 'application/json')
 
   try {
-    return await fetch(proxyUrl, {
+    console.log('[auth] proxy fetch start...')
+    const res = await fetch(proxyUrl, {
       method: 'POST',
       headers,
       body,
       signal,
     })
+    console.log('[auth] proxy fetch ok, status:', res.status)
+    return res
   } catch (err: any) {
-    // Android WebView may block proxy due to CORS/UA restrictions.
-    // Fall back to direct fetch when proxy fails with a network error.
     const msg = err?.message || ''
-    console.warn('[auth] proxy fetch failed:', msg)
+    console.error('[auth] proxy fetch error:', msg)
+    console.error('[auth] error stack:', err?.stack)
     if (msg.includes('failed to fetch') || msg.includes('NetworkError') || msg.includes('network')) {
       console.warn('[auth] proxy failed, falling back to direct fetch')
-      return fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal })
+      try {
+        console.log('[auth] direct fetch start...')
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body,
+          signal,
+        })
+        console.log('[auth] direct fetch ok, status:', res.status)
+        return res
+      } catch (err2: any) {
+        console.error('[auth] direct fetch also failed:', err2?.message || String(err2))
+        throw err2
+      }
     }
     throw err
   }
@@ -70,12 +99,15 @@ export async function postInit(
   platform: 'telegram' | 'max',
 ): Promise<AuthResponse> {
   console.log('[auth] platform:', platform, 'initData.length:', initData.length)
+  console.log('[auth] supabaseUrl:', supabaseUrl || '(empty)')
+  console.log('[auth] proxyUrl:', supabaseProxyUrl || '(empty)')
 
   if (!supabaseUrl) {
     throw new Error('No auth endpoint configured (VITE_SUPABASE_URL required)')
   }
 
   const endpoint = `${supabaseUrl}/functions/v1/auth-miniapp`
+  console.log('[auth] full endpoint:', endpoint)
 
   const controller = new AbortController()
   const timeoutId = setTimeout(() => controller.abort(), AUTH_TIMEOUT_MS)
