@@ -8,29 +8,53 @@ import { TonConnectUIProvider } from './ton/TonProvider'
 import { createRoot } from 'react-dom/client'
 import './styles.css'
 import './features/entry/EntryScreen.css'
-import './components/LoadingScreen.css'
+import './components/DebugTerminal.css'
 import { getPlatformAsync, getInitDataRaw, ready, expand } from './platform/platformBridge'
 import { LoadingScreen } from './components/LoadingScreen'
+import { DebugTerminal } from './components/DebugTerminal'
 
 // Инициализируем MAX UI провайдер
 const root = createRoot(document.getElementById('root')!)
 
+// Рендерим DebugTerminal ДО init() — он появится сразу и будет поверх всего
+const debugRoot = createRoot(document.getElementById('root')!)
+debugRoot.render(
+  <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 2147483647 }}>
+    <DebugTerminal />
+  </div>,
+)
+
 // MAX SDK загружается синхронно из CDN (max-web-app.js)
 async function init() {
-  const loadingRef: { current: { addLog: (level: string, message: string) => void } | null } = { current: null }
+  // Получаем ref на addLog из window (устанавливается DebugTerminal)
+  const addLog = (window as any).__debugTerminal_addLog as
+    | ((level: string, message: string) => void)
+    | undefined
+
+  addLog?.('step', 'init start')
 
   const platform = await getPlatformAsync()
+  addLog?.('step', `[platform] detected: ${platform}`)
+
   const initData = getInitDataRaw()
+  if (initData) {
+    addLog?.('info', `[initData] length: ${initData.length}`)
+  } else {
+    addLog?.('warn', '[initData] empty')
+  }
 
   // Инициализация WebApp
   ready()
+  addLog?.('info', '[webapp] ready() called')
+
   expand()
+  addLog?.('info', '[webapp] expand() called')
 
   // Показываем loading-экран сразу (не чёрный/белый экран)
   root.render(
     <MaxUI>
       <TonConnectUIProvider>
-        <LoadingScreen ref={loadingRef} timeout={30000} />
+        <LoadingScreen timeout={30000} />
       </TonConnectUIProvider>
     </MaxUI>,
   )
@@ -38,7 +62,7 @@ async function init() {
   // Dev mode: skip auth and EntryScreen, render App with mock user
   const isDev = new URLSearchParams(window.location.search).get('dev') !== null
   if (isDev) {
-    loadingRef.current?.addLog('info', '[dev] dev-mode active — skipping auth')
+    addLog?.('info', '[dev] dev-mode active — skipping auth')
     const mockUser: AuthResponse = {
       user_id: 'dev-user-00000000000000000000000000000000',
       external_id: '123456789',
@@ -53,7 +77,7 @@ async function init() {
       mini_app_url: 'https://idea100bot.dao-f7d.workers.dev',
     }
     void import('./app/App').then(({ App }) => {
-      loadingRef.current?.addLog('step', '[render] switching to App')
+      addLog?.('step', '[render] switching to App')
       root.render(
         <MaxUI>
           <TonConnectUIProvider>
@@ -67,7 +91,7 @@ async function init() {
 
   // Если нет initData — показываем экран входа
   if (!initData) {
-    loadingRef.current?.addLog('error', '[render] switching to EntryScreen (no initData)')
+    addLog?.('error', '[render] switching to EntryScreen (no initData)')
     void import('./features/entry/EntryScreen').then(({ EntryScreen }) => {
       root.render(
         <MaxUI>
@@ -81,14 +105,14 @@ async function init() {
   }
 
   // Авторизуемся через Supabase Edge Function (таймаут 30 сек)
-  loadingRef.current?.addLog('info', `[auth] starting (platform=${platform}, initDataLen=${initData.length})`)
+  addLog?.('info', `[auth] starting (platform=${platform}, initDataLen=${initData.length})`)
   let authResult: AuthResponse
   try {
     authResult = await postInit(initData, platform === 'web' ? 'telegram' : platform)
   } catch (error: any) {
-    loadingRef.current?.addLog('error', `[auth] failed: ${error?.message || String(error)}`)
+    addLog?.('error', `[auth] failed: ${error?.message || String(error)}`)
     void import('./features/entry/EntryScreen').then(({ EntryScreen }) => {
-      loadingRef.current?.addLog('error', '[render] switching to EntryScreen (auth failed)')
+      addLog?.('error', '[render] switching to EntryScreen (auth failed)')
       root.render(
         <MaxUI>
           <TonConnectUIProvider>
@@ -100,11 +124,11 @@ async function init() {
     return
   }
 
-  loadingRef.current?.addLog('step', `[auth] success: user_id=${authResult.user_id}`)
+  addLog?.('step', `[auth] success: user_id=${authResult.user_id}`)
 
   // Auth success — заменяем LoadingScreen на App
   void import('./app/App').then((appModule) => {
-    loadingRef.current?.addLog('step', '[render] switching to App')
+    addLog?.('step', '[render] switching to App')
     const { App } = appModule
     root.render(
       <MaxUI>
@@ -118,6 +142,11 @@ async function init() {
 
 // Fallback на случай если SDK не загрузился — через 120 секунд показываем EntryScreen
 const initTimeout = setTimeout(() => {
+  const addLog = (window as any).__debugTerminal_addLog as
+    | ((level: string, message: string) => void)
+    | undefined
+  addLog?.('error', '[timeout] global 120s fired')
+  addLog?.('error', '[render] switching to EntryScreen (global timeout)')
   void import('./features/entry/EntryScreen').then(({ EntryScreen }) => {
     root.render(
       <MaxUI>
