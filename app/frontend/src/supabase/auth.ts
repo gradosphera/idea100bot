@@ -3,15 +3,66 @@ import type { AuthResponse } from './types'
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || ''
 const supabaseProxyUrl = import.meta.env.VITE_SUPABASE_PROXY_URL || ''
 
+const AUTH_TIMEOUT_MS = 60000
+
 // Получаем addLog из window (устанавливается debugTerminal.ts)
 function getAddLog() {
   return (window as any).__debugTerminal_addLog
 }
 
 /**
+ * Выполняет POST-запрос через XMLHttpRequest.
+ * MAX WebView полностью блокирует чтение response body через fetch —
+ * response.text(), response.json(), response.blob() все падают или зависают.
+ * XHR не использует streams и работает стабильно.
+ */
+function xhrRequest(
+  url: string,
+  body: string,
+  timeoutMs: number,
+  label: string,
+): Promise<{ ok: boolean; status: number; text: string }> {
+  return new Promise((resolve, reject) => {
+    const addLog = getAddLog()
+    addLog?.('info', `[xhr] ${label} start: ${url}`)
+
+    const xhr = new XMLHttpRequest()
+
+    xhr.open('POST', url, true)
+    xhr.setRequestHeader('Content-Type', 'application/json')
+    xhr.withCredentials = false
+    xhr.timeout = timeoutMs
+
+    xhr.onreadystatechange = function () {
+      if (xhr.readyState === 4) {
+        addLog?.('info', `[xhr] ${label} readyState=4, status: ${xhr.status}`)
+        const respText = xhr.responseText || ''
+        addLog?.('info', `[xhr] ${label} bodyLen: ${respText.length}`)
+        resolve({
+          ok: xhr.status >= 200 && xhr.status < 300,
+          status: xhr.status,
+          text: respText,
+        })
+      }
+    }
+
+    xhr.ontimeout = function () {
+      addLog?.('error', `[xhr] ${label} timeout after ${timeoutMs}ms`)
+      reject(new Error(`${label} timeout after ${timeoutMs}ms`))
+    }
+
+    xhr.onerror = function () {
+      addLog?.('error', `[xhr] ${label} network error`)
+      reject(new Error(`${label} network error`))
+    }
+
+    xhr.send(body)
+  })
+}
+
+/**
  * Forwards auth-miniapp request through the Cloudflare Worker proxy.
- * Uses fetch with synchronous body reading via then() chain.
- * MAX WebView corrupts response stream if anything runs between fetch() and body reading.
+ * Uses XMLHttpRequest because MAX WebView blocks all response body reading.
  */
 async function proxyAuthFetch(endpoint: string, body: string): Promise<{ ok: boolean; status: number; text: string }> {
   const addLog = getAddLog()
@@ -20,45 +71,9 @@ async function proxyAuthFetch(endpoint: string, body: string): Promise<{ ok: boo
   addLog?.('info', `[proxyAuthFetch] proxyUrl: ${supabaseProxyUrl || '(empty)'}`)
   addLog?.('info', `[proxyAuthFetch] endpoint: ${endpoint}`)
 
-  async function doFetch(url: string, label: string): Promise<{ ok: boolean; status: number; text: string }> {
-    addLog?.('info', `[proxyAuthFetch] ${label} fetch start...`)
-
-    // NO AbortController — signal corrupts stream in MAX WebView
-    // NO Promise.race — creates microtask gap between fetch and body read
-    // Timeout is handled by the server-side Cloudflare Worker
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body,
-      credentials: 'omit',
-      mode: 'cors',
-      cache: 'no-store',
-    })
-    addLog?.('info', `[proxyAuthFetch] ${label} response status: ${res.status}`)
-
-    // Read body IMMEDIATELY — try json() first (fastest), fallback to text()
-    let text: string
-    try {
-      const json = await res.json()
-      text = JSON.stringify(json)
-      addLog?.('info', `[proxyAuthFetch] ${label} json() ok, bodyLen: ${text.length}`)
-    } catch (err: any) {
-      addLog?.('error', `[proxyAuthFetch] ${label} json() failed: ${err?.message || String(err)}`)
-      try {
-        text = await res.text()
-        addLog?.('info', `[proxyAuthFetch] ${label} text() ok, bodyLen: ${text.length}`)
-      } catch (err2: any) {
-        addLog?.('error', `[proxyAuthFetch] ${label} text() failed: ${err2?.message || String(err2)}`)
-        throw new Error(`Cannot read ${label} response body: ${err?.message || 'unknown'}`)
-      }
-    }
-
-    return { ok: res.ok, status: res.status, text }
-  }
-
   if (!supabaseProxyUrl) {
     addLog?.('info', '[proxyAuthFetch] no proxy — direct')
-    return doFetch(endpoint, 'direct')
+    return xhrRequest(endpoint, body, AUTH_TIMEOUT_MS, 'direct')
   }
 
   const proxyBaseUrl = supabaseProxyUrl.replace(/\/+$/, '')
@@ -67,13 +82,13 @@ async function proxyAuthFetch(endpoint: string, body: string): Promise<{ ok: boo
   addLog?.('info', `[proxyAuthFetch] proxy enabled: ${proxyUrl}`)
 
   try {
-    return await doFetch(proxyUrl, 'proxy')
+    return await xhrRequest(proxyUrl, body, AUTH_TIMEOUT_MS, 'proxy')
   } catch (err: any) {
     const msg = err?.message || ''
     addLog?.('error', `[proxyAuthFetch] proxy error: ${msg}`)
-    if (msg.includes('failed to fetch') || msg.includes('NetworkError') || msg.includes('network')) {
+    if (msg.includes('network') || msg.includes('timeout')) {
       addLog?.('warn', '[proxyAuthFetch] falling back to direct')
-      return doFetch(endpoint, 'direct')
+      return xhrRequest(endpoint, body, AUTH_TIMEOUT_MS, 'direct')
     }
     throw err
   }
