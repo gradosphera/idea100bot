@@ -88,8 +88,28 @@ async function tryAuth(endpoint: string, initData: string, platform: 'telegram' 
   const body = JSON.stringify({ initData, platform })
   const response = await proxyAuthFetch(endpoint, body, signal)
 
-  const text = await response.text()
-  addLog?.('info', `[tryAuth] status: ${response.status}, body: ${text.substring(0, 500)}`)
+  addLog?.('info', `[tryAuth] response ok: ${response.ok}, status: ${response.status}`)
+  addLog?.('info', `[tryAuth] response headers: ${[...response.headers.entries()].map(([k,v]) => `${k}=${v}`).join('; ')}`)
+
+  // MAX WebView may block response.text() — try alternative methods
+  let text: string
+  try {
+    text = await response.text()
+    addLog?.('info', `[tryAuth] response.text() ok, length: ${text.length}`)
+  } catch (err: any) {
+    addLog?.('error', `[tryAuth] response.text() failed: ${err?.message || String(err)}`)
+    // Try arrayBuffer
+    try {
+      const buf = await response.arrayBuffer()
+      text = new TextDecoder().decode(buf)
+      addLog?.('info', `[tryAuth] arrayBuffer ok, length: ${text.length}`)
+    } catch (err2: any) {
+      addLog?.('error', `[tryAuth] arrayBuffer also failed: ${err2?.message || String(err2)}`)
+      throw new Error(`Failed to read response body: ${err?.message || 'unknown'}`)
+    }
+  }
+
+  addLog?.('info', `[tryAuth] body (first 500): ${text.substring(0, 500)}`)
 
   if (!response.ok) {
     let error: { error: string; computed?: string; client?: string; dataCheckStr?: string; paramsCount?: number; firstParams?: any[] }
