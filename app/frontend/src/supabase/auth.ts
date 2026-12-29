@@ -11,58 +11,50 @@ function getAddLog() {
 }
 
 /**
- * Выполняет POST-запрос через XMLHttpRequest.
- * MAX WebView полностью блокирует чтение response body через fetch —
- * response.text(), response.json(), response.blob() все падают или зависают.
- * XHR не использует streams и работает стабильно.
+ * Выполняет POST-запрос через MAX SDK API (если доступен).
+ * MAX WebView блокирует fetch/XHR к сторонним доменам.
+ * MAX SDK имеет встроенный HTTP клиент.
  */
-function xhrRequest(
-  url: string,
-  body: string,
-  timeoutMs: number,
-  label: string,
-): Promise<{ ok: boolean; status: number; text: string }> {
-  return new Promise((resolve, reject) => {
-    const addLog = getAddLog()
-    addLog?.('info', `[xhr] ${label} start: ${url}`)
+async function maxHttpFetch(url: string, body: string): Promise<{ ok: boolean; status: number; text: string }> {
+  const addLog = getAddLog()
+  addLog?.('info', '[maxHttp] trying MAX SDK API...')
 
-    const xhr = new XMLHttpRequest()
+  // MAX SDK API: window.max.http.post или window.MaxSDK.httpRequest
+  // Пробуем несколько вариантов
+  const maxSdk = (window as any).max || (window as any).MaxSDK || (window as any).WebApp
 
-    xhr.open('POST', url, true)
-    xhr.setRequestHeader('Content-Type', 'application/json')
-    xhr.withCredentials = false
-    xhr.timeout = timeoutMs
+  // Вариант 1: window.max.http.post
+  if (maxSdk?.http?.post) {
+    addLog?.('info', '[maxHttp] using window.max.http.post')
+    const result = await maxSdk.http.post(url, {
+      headers: { 'Content-Type': 'application/json' },
+      body,
+    })
+    addLog?.('info', `[maxHttp] result: ok=${result.ok}, status=${result.status}, bodyLen=${(result.text || '').length}`)
+    return { ok: result.ok, status: result.status, text: result.text || '' }
+  }
 
-    xhr.onreadystatechange = function () {
-      if (xhr.readyState === 4) {
-        addLog?.('info', `[xhr] ${label} readyState=4, status: ${xhr.status}`)
-        const respText = xhr.responseText || ''
-        addLog?.('info', `[xhr] ${label} bodyLen: ${respText.length}`)
-        resolve({
-          ok: xhr.status >= 200 && xhr.status < 300,
-          status: xhr.status,
-          text: respText,
-        })
-      }
-    }
+  // Вариант 2: window.max.request
+  if (maxSdk?.request) {
+    addLog?.('info', '[maxHttp] using window.max.request')
+    const result = await maxSdk.request({
+      url,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body,
+    })
+    addLog?.('info', `[maxHttp] result: ok=${result.ok}, status=${result.status}, bodyLen=${(result.text || '').length}`)
+    return { ok: result.ok, status: result.status, text: result.text || '' }
+  }
 
-    xhr.ontimeout = function () {
-      addLog?.('error', `[xhr] ${label} timeout after ${timeoutMs}ms`)
-      reject(new Error(`${label} timeout after ${timeoutMs}ms`))
-    }
-
-    xhr.onerror = function () {
-      addLog?.('error', `[xhr] ${label} network error`)
-      reject(new Error(`${label} network error`))
-    }
-
-    xhr.send(body)
-  })
+  addLog?.('error', '[maxHttp] no MAX SDK HTTP API found')
+  throw new Error('MAX SDK HTTP API not available')
 }
 
 /**
  * Forwards auth-miniapp request through the Cloudflare Worker proxy.
- * Uses XMLHttpRequest because MAX WebView blocks all response body reading.
+ * Tries MAX SDK HTTP API first (for MAX WebView compatibility),
+ * falls back to fetch for other platforms.
  */
 async function proxyAuthFetch(endpoint: string, body: string): Promise<{ ok: boolean; status: number; text: string }> {
   const addLog = getAddLog()
@@ -71,9 +63,51 @@ async function proxyAuthFetch(endpoint: string, body: string): Promise<{ ok: boo
   addLog?.('info', `[proxyAuthFetch] proxyUrl: ${supabaseProxyUrl || '(empty)'}`)
   addLog?.('info', `[proxyAuthFetch] endpoint: ${endpoint}`)
 
+  async function doFetch(url: string, label: string): Promise<{ ok: boolean; status: number; text: string }> {
+    addLog?.('info', `[proxyAuthFetch] ${label} fetch start...`)
+
+    // Try MAX SDK HTTP API first (MAX WebView blocks fetch/XHR)
+    if (window.max || window.MaxSDK) {
+      try {
+        return await maxHttpFetch(url, body)
+      } catch (err: any) {
+        addLog?.('warn', `[proxyAuthFetch] ${label} MAX SDK failed: ${err?.message || String(err)}, falling back to fetch`)
+      }
+    }
+
+    // Fallback to fetch (works in Telegram/regular browsers)
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body,
+      credentials: 'omit',
+      mode: 'cors',
+      cache: 'no-store',
+    })
+    addLog?.('info', `[proxyAuthFetch] ${label} response status: ${res.status}`)
+
+    let text: string
+    try {
+      const json = await res.json()
+      text = JSON.stringify(json)
+      addLog?.('info', `[proxyAuthFetch] ${label} json() ok, bodyLen: ${text.length}`)
+    } catch (err: any) {
+      addLog?.('error', `[proxyAuthFetch] ${label} json() failed: ${err?.message || String(err)}`)
+      try {
+        text = await res.text()
+        addLog?.('info', `[proxyAuthFetch] ${label} text() ok, bodyLen: ${text.length}`)
+      } catch (err2: any) {
+        addLog?.('error', `[proxyAuthFetch] ${label} text() failed: ${err2?.message || String(err2)}`)
+        throw new Error(`Cannot read ${label} response body: ${err?.message || 'unknown'}`)
+      }
+    }
+
+    return { ok: res.ok, status: res.status, text }
+  }
+
   if (!supabaseProxyUrl) {
     addLog?.('info', '[proxyAuthFetch] no proxy — direct')
-    return xhrRequest(endpoint, body, AUTH_TIMEOUT_MS, 'direct')
+    return doFetch(endpoint, 'direct')
   }
 
   const proxyBaseUrl = supabaseProxyUrl.replace(/\/+$/, '')
@@ -82,13 +116,13 @@ async function proxyAuthFetch(endpoint: string, body: string): Promise<{ ok: boo
   addLog?.('info', `[proxyAuthFetch] proxy enabled: ${proxyUrl}`)
 
   try {
-    return await xhrRequest(proxyUrl, body, AUTH_TIMEOUT_MS, 'proxy')
+    return await doFetch(proxyUrl, 'proxy')
   } catch (err: any) {
     const msg = err?.message || ''
     addLog?.('error', `[proxyAuthFetch] proxy error: ${msg}`)
-    if (msg.includes('network') || msg.includes('timeout')) {
+    if (msg.includes('failed to fetch') || msg.includes('NetworkError') || msg.includes('network')) {
       addLog?.('warn', '[proxyAuthFetch] falling back to direct')
-      return xhrRequest(endpoint, body, AUTH_TIMEOUT_MS, 'direct')
+      return doFetch(endpoint, 'direct')
     }
     throw err
   }
