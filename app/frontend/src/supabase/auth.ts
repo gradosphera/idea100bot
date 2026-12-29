@@ -16,7 +16,7 @@ function maxRedirectAuth(
   initData: string,
   platform: 'telegram' | 'max',
 ): Promise<AuthResponse> {
-  return new Promise((resolve, reject) => {
+  return new Promise((_, reject) => {
     const addLog = getAddLog()
     const anyWindow = window as any
     const webApp = anyWindow.WebApp
@@ -81,7 +81,7 @@ async function proxyAuthFetch(endpoint: string, body: string): Promise<{ ok: boo
 
   if (!supabaseProxyUrl) {
     addLog?.('info', '[proxyAuthFetch] no proxy — redirect auth')
-    return redirectAuth(endpoint, body)
+    return redirectAuth(body)
   }
 
   const proxyBaseUrl = supabaseProxyUrl.replace(/\/+$/, '')
@@ -89,10 +89,10 @@ async function proxyAuthFetch(endpoint: string, body: string): Promise<{ ok: boo
 
   addLog?.('info', `[proxyAuthFetch] proxy enabled: ${proxyUrl}`)
 
-  return await redirectAuth(proxyUrl, body)
+  return await redirectAuth(body)
 }
 
-async function redirectAuth(url: string, body: string): Promise<{ ok: boolean; status: number; text: string }> {
+async function redirectAuth(body: string): Promise<{ ok: boolean; status: number; text: string }> {
   const addLog = getAddLog()
   addLog?.('info', '[redirectAuth] using redirect method...')
 
