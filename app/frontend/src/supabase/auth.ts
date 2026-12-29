@@ -41,7 +41,7 @@ async function maxSdkRequest(url: string, body: string): Promise<{ ok: boolean; 
 
   // Method 2: webApp.requestController
   if (webApp?.requestController) {
-    addLog?.('info', '[maxSdk] using webApp.requestController')
+    addLog?.('info', '[maxSdk] using webApp.requestController, keys: ' + Object.keys(webApp.requestController).join(', '))
     try {
       const result = await webApp.requestController.request({
         method: 'POST',
@@ -57,6 +57,29 @@ async function maxSdkRequest(url: string, body: string): Promise<{ ok: boolean; 
       }
     } catch (err: any) {
       addLog?.('error', `[maxSdk] requestController failed: ${err?.message || String(err)}`)
+    }
+
+    // Try other possible methods on requestController
+    for (const key of ['send', 'fetch', 'post', 'get', 'http', 'xhr']) {
+      if (typeof (webApp.requestController as any)[key] === 'function') {
+        addLog?.('info', `[maxSdk] trying requestController.${key}...`)
+        try {
+          const result = await (webApp.requestController as any)[key]({
+            method: 'POST',
+            url,
+            headers: { 'Content-Type': 'application/json' },
+            body,
+          })
+          addLog?.('info', `[maxSdk] requestController.${key} ok: status=${result?.status}, bodyLen=${(result?.data || result?.text || '').length}`)
+          return {
+            ok: result?.status >= 200 && result?.status < 300,
+            status: result?.status || 0,
+            text: result?.data || result?.text || '',
+          }
+        } catch (err: any) {
+          addLog?.('warn', `[maxSdk] requestController.${key} failed: ${err?.message || String(err)}`)
+        }
+      }
     }
   }
 
