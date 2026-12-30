@@ -49,6 +49,12 @@ export function maxRedirectAuth(
     const redirectUrl = `${supabaseProxyUrl}/api/auth-miniapp?initData=${encodeURIComponent(initData)}&platform=${platform}&callback=${encodeURIComponent(currentUrl)}`
     addLog?.('info', `[maxRedirect] redirecting to: ${redirectUrl}`)
 
+    // Timeout: if openLink doesn't resolve within 10s, reject
+    const timeoutId = setTimeout(() => {
+      addLog?.('error', '[maxRedirect] timeout after 10s — openLink did not resolve')
+      reject(new Error('openLink timeout'))
+    }, 10000)
+
     // Try openLink first
     if (webApp?.openLink) {
       addLog?.('info', '[maxRedirect] using openLink...')
@@ -58,16 +64,22 @@ export function maxRedirectAuth(
         // openLink may return void or Promise<boolean>
         if (result && typeof (result as any).then === 'function') {
           ;(result as Promise<boolean>).then((opened: boolean) => {
+            clearTimeout(timeoutId)
             addLog?.('info', `[maxRedirect] openLink result: ${opened}`)
             if (!opened) {
               reject(new Error('openLink failed'))
             }
           }).catch((err: any) => {
+            clearTimeout(timeoutId)
             addLog?.('error', `[maxRedirect] openLink error: ${err?.message || String(err)}`)
             reject(err)
           })
+        } else {
+          // openLink returned void/undefined — redirect happened, wait for callback
+          addLog?.('info', '[maxRedirect] openLink returned void — waiting for callback')
         }
       } catch (err: any) {
+        clearTimeout(timeoutId)
         addLog?.('error', `[maxRedirect] openLink error: ${err?.message || String(err)}`)
         reject(err)
       }
@@ -82,11 +94,13 @@ export function maxRedirectAuth(
         addLog?.('info', `[maxRedirect] openMaxLink returned: ${result}`)
         if (result && typeof (result as any).then === 'function') {
           ;(result as Promise<void>).catch((err: any) => {
+            clearTimeout(timeoutId)
             addLog?.('error', `[maxRedirect] openMaxLink error: ${err?.message || String(err)}`)
             reject(err)
           })
         }
       } catch (err: any) {
+        clearTimeout(timeoutId)
         addLog?.('error', `[maxRedirect] openMaxLink error: ${err?.message || String(err)}`)
         reject(err)
       }
@@ -100,6 +114,7 @@ export function maxRedirectAuth(
       addLog?.('info', '[maxRedirect] window.open succeeded')
     } else {
       addLog?.('error', '[maxRedirect] window.open failed')
+      clearTimeout(timeoutId)
       reject(new Error('window.open failed'))
     }
   })

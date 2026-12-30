@@ -3,6 +3,20 @@
  * Free tier, works from any network.
  */
 
+interface AuthResponse {
+  user_id: string
+  external_id: string
+  platform: string
+  username: string | null
+  first_name: string
+  last_name: string | null
+  photo_url: string | null
+  photo_base64: string | null
+  is_admin?: boolean
+  start_param?: string
+  mini_app_url?: string
+}
+
 export default {
   async fetch(request, env) {
     const SUPABASE_URL = env.SUPABASE_URL || ''
@@ -155,7 +169,7 @@ export default {
     }
 
     // Auth miniapp GET endpoint: /api/auth-miniapp?initData=...&platform=...&callback=...
-    // Legacy support for direct URL access
+    // Redirect auth: authorize via Supabase, then redirect back to callback with auth_result
     if (url.pathname === '/api/auth-miniapp' && request.method === 'GET') {
       try {
         const initData = url.searchParams.get('initData')
@@ -196,11 +210,18 @@ export default {
           })
         }
 
-        // Return JSON directly
-        return new Response(text, {
-          status: 200,
+        // Parse auth result and redirect back to callback URL
+        const authResult: AuthResponse = JSON.parse(text)
+        const callbackUrl = callback
+          ? `${callback}?auth_result=${encodeURIComponent(text)}`
+          : `${url.origin.split('/api')[0]}?auth_result=${encodeURIComponent(text)}`
+
+        console.log('[auth-miniapp] redirecting to:', callbackUrl)
+
+        return new Response(null, {
+          status: 302,
           headers: {
-            'Content-Type': 'application/json',
+            'Location': callbackUrl,
             'access-control-allow-origin': '*',
           },
         })
