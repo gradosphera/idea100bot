@@ -123,31 +123,11 @@ export default {
           })
         }
 
-        // Return HTML page that sends result to parent via postMessage
-        return new Response(`<!DOCTYPE html>
-<html>
-<head><title>Authenticating...</title></head>
-<body>
-<script>
-  const result = ${text};
-  if (window.parent && window.parent !== window) {
-    window.parent.postMessage({ type: 'auth_result', data: result }, '*');
-    window.close();
-  } else if (window.opener) {
-    window.opener.postMessage({ type: 'auth_result', data: result }, '*');
-    window.close();
-  } else {
-    // Fallback: redirect to callback URL
-    if ('${callback}') {
-      window.location.href = '${callback}?auth_result=' + encodeURIComponent(JSON.stringify(result));
-    }
-  }
-<\/script>
-</body>
-</html>`, {
+        // Return JSON directly — caller (fetch or iframe) handles it
+        return new Response(text, {
           status: 200,
           headers: {
-            'Content-Type': 'text/html',
+            'Content-Type': 'application/json',
             'access-control-allow-origin': '*',
           },
         })
@@ -202,44 +182,7 @@ export default {
           })
         }
 
-        // If callback URL provided, return HTML page with postMessage
-        if (callback) {
-          try {
-            const callbackUrl = new URL(callback)
-            callbackUrl.searchParams.set('auth_result', text)
-            const callbackUrlStr = callbackUrl.toString()
-
-            // Return HTML page that sends result to parent via postMessage
-            return new Response(`<!DOCTYPE html>
-<html>
-<head><title>Authenticating...</title></head>
-<body>
-<script>
-  const result = ${text};
-  if (window.parent && window.parent !== window) {
-    window.parent.postMessage({ type: 'auth_result', data: result }, '*');
-    window.close();
-  } else if (window.opener) {
-    window.opener.postMessage({ type: 'auth_result', data: result }, '*');
-    window.close();
-  } else {
-    // Fallback: redirect to callback URL
-    window.location.href = '${callbackUrlStr}';
-  }
-<\/script>
-</body>
-</html>`, {
-              status: 200,
-              headers: {
-                'Content-Type': 'text/html',
-                'access-control-allow-origin': '*',
-              },
-            })
-          } catch (err) {
-            console.error('[auth-miniapp] callback redirect failed:', err)
-          }
-        }
-
+        // Return JSON directly
         return new Response(text, {
           status: 200,
           headers: {

@@ -161,15 +161,54 @@ async function init() {
     return
   }
 
-  addLog('info', '[auth] no auth_result — redirecting to Cloudflare Worker')
+  addLog('info', '[auth] no auth_result — authenticating via Cloudflare Worker')
+
+  // Telegram supports fetch — use direct POST, no iframe needed
+  // MAX WebView blocks HTTP — falls back to iframe form submit below
+  const endpoint = `${supabaseProxyUrl}/api/auth-miniapp`
+  addLog('info', `[auth] POST to ${endpoint}`)
+
+  try {
+    const resp = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ initData, platform }),
+    })
+
+    const text = await resp.text()
+    addLog('info', `[auth] response status: ${resp.status}, body (first 200): ${text.substring(0, 200)}`)
+
+    if (!resp.ok) {
+      throw new Error(`Auth failed: ${resp.status} ${text.substring(0, 200)}`)
+    }
+
+    const authResult: AuthResponse = JSON.parse(text)
+    authResolved = true
+    addLog('step', `[auth] success: user_id=${authResult.user_id}`)
+
+    void import('./app/App').then(({ App }) => {
+      addLog('step', '[render] switching to App')
+      root.render(
+        <MaxUI>
+          <TonConnectUIProvider>
+            <App session={authResult} />
+          </TonConnectUIProvider>
+        </MaxUI>,
+      )
+    })
+    return
+  } catch (err: any) {
+    addLog('warn', `[auth] fetch failed: ${err?.message || String(err)}, falling back to iframe`)
+    // Fallback: iframe form submit for browsers that block fetch
+  }
+
+  // Fallback: Create hidden iframe for auth communication
   const currentUrl = window.location.href.split('#')[0]
 
-  // Create hidden iframe for auth communication
   const iframe = document.createElement('iframe')
   iframe.style.display = 'none'
   document.body.appendChild(iframe)
 
-  // Create form and submit to iframe
   const form = document.createElement('form')
   form.action = `${supabaseProxyUrl}/api/auth-miniapp`
   form.method = 'POST'
@@ -198,7 +237,6 @@ async function init() {
   addLog('info', '[auth] submitting form to iframe...')
   form.submit()
 
-  // Listen for iframe response via postMessage
   const handleMessage = (event: MessageEvent) => {
     if (event.data?.type === 'auth_result') {
       authResolved = true
