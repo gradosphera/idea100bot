@@ -14,8 +14,10 @@ function getAddLog() {
 function getAuthResultFromUrl(): AuthResponse | null {
   const addLog = getAddLog()
   try {
+    // Check hash first (new), then query string (legacy)
+    const hashParams = new URLSearchParams(window.location.hash.split('?')[1] || '')
     const urlParams = new URLSearchParams(window.location.search)
-    const authResultParam = urlParams.get('auth_result')
+    const authResultParam = hashParams.get('auth_result') || urlParams.get('auth_result')
     if (authResultParam) {
       addLog?.('info', '[url] auth_result found, parsing...')
       const result = JSON.parse(authResultParam)

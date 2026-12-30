@@ -211,12 +211,14 @@ export default {
         }
 
         // Parse auth result and redirect back to callback URL
+        // Use hash fragment instead of query string to avoid URI Too Long errors
+        // (base64 photo can make URL >2000 chars)
         const authResult: AuthResponse = JSON.parse(text)
         const callbackUrl = callback
-          ? `${callback}?auth_result=${encodeURIComponent(text)}`
-          : `${url.origin.split('/api')[0]}?auth_result=${encodeURIComponent(text)}`
+          ? `${callback}#auth_result=${encodeURIComponent(text)}`
+          : `${url.origin.split('/api')[0]}#auth_result=${encodeURIComponent(text)}`
 
-        console.log('[auth-miniapp] redirecting to:', callbackUrl)
+        console.log('[auth-miniapp] redirecting to:', callbackUrl.substring(0, 200))
 
         return new Response(null, {
           status: 302,

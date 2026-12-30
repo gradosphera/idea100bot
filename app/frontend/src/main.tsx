@@ -118,16 +118,18 @@ async function init() {
   }
 
   // Проверяем есть ли auth_result от redirect auth
+  // Check hash first (new), then query string (legacy)
+  const hashParams = new URLSearchParams(window.location.hash.split('?')[1] || '')
   const urlParams = new URLSearchParams(window.location.search)
-  const authResultParam = urlParams.get('auth_result')
+  const authResultParam = hashParams.get('auth_result') || urlParams.get('auth_result')
 
   if (authResultParam) {
-    addLog('info', '[auth] auth_result found in URL params')
+    addLog('info', '[auth] auth_result found in URL')
     try {
       const authResult: AuthResponse = JSON.parse(authResultParam)
       addLog('step', `[auth] success: user_id=${authResult.user_id}`)
-      // Убираем auth_result из URL
-      const newUrl = window.location.href.split('?')[0]
+      // Убираем auth_result из URL (both hash and query)
+      const newUrl = window.location.href.split('#')[0]
       window.history.replaceState({}, '', newUrl)
       void import('./app/App').then(({ App }) => {
         addLog('step', '[render] switching to App')
