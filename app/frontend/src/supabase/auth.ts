@@ -17,7 +17,17 @@ function getAuthResultFromUrl(): AuthResponse | null {
     // Check hash first (new), then query string (legacy)
     const hashParams = new URLSearchParams(window.location.hash.split('?')[1] || '')
     const urlParams = new URLSearchParams(window.location.search)
-    const authResultParam = hashParams.get('auth_result') || urlParams.get('auth_result')
+    let authResultParam = hashParams.get('auth_result') || urlParams.get('auth_result')
+    // Also check localStorage (set by Worker HTML redirect)
+    if (!authResultParam) {
+      try {
+        const stored = localStorage.getItem('auth_result')
+        if (stored) {
+          authResultParam = stored
+          localStorage.removeItem('auth_result')
+        }
+      } catch {}
+    }
     if (authResultParam) {
       addLog?.('info', '[url] auth_result found, parsing...')
       const result = JSON.parse(authResultParam)

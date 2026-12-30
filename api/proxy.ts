@@ -211,19 +211,26 @@ export default {
         }
 
         // Parse auth result and redirect back to callback URL
-        // Use hash fragment instead of query string to avoid URI Too Long errors
-        // (base64 photo can make URL >2000 chars)
+        // Return HTML page that stores auth_result in localStorage then redirects.
+        // This avoids URL length limits and MAX WebView hash stripping.
         const authResult: AuthResponse = JSON.parse(text)
         const callbackUrl = callback
-          ? `${callback}#auth_result=${encodeURIComponent(text)}`
-          : `${url.origin.split('/api')[0]}#auth_result=${encodeURIComponent(text)}`
+          ? `${callback}`
+          : `${url.origin.split('/api')[0]}`
 
-        console.log('[auth-miniapp] redirecting to:', callbackUrl.substring(0, 200))
+        // Escape JSON for safe embedding in HTML/JS
+        const safeJson = text.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/'/g, "\\'")
+        const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><script>
+try{localStorage.setItem('auth_result','${safeJson}');}catch(e){}
+window.location.replace('${callbackUrl}');
+<\/script></head><body></body></html>`
 
-        return new Response(null, {
-          status: 302,
+        console.log('[auth-miniapp] redirecting via localStorage to:', callbackUrl)
+
+        return new Response(html, {
+          status: 200,
           headers: {
-            'Location': callbackUrl,
+            'Content-Type': 'text/html',
             'access-control-allow-origin': '*',
           },
         })
