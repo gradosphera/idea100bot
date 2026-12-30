@@ -9,7 +9,6 @@ import './styles.css'
 import './features/entry/EntryScreen.css'
 import './components/LoadingScreen.css'
 import { getPlatformAsync, getInitDataRaw, ready, expand } from './platform/platformBridge'
-import { maxRedirectAuth } from './supabase/auth'
 import { LoadingScreen } from './components/LoadingScreen'
 import { addLog } from './debugTerminal'
 
@@ -166,41 +165,17 @@ async function init() {
 
   // MAX WebView blocks all HTTP requests (fetch/XHR). Use redirect auth.
   // Telegram supports fetch — use direct POST with timeout.
+  const currentUrl = window.location.href.split('#')[0]
   const endpoint = `${supabaseProxyUrl}/api/auth-miniapp`
   addLog('info', `[auth] platform: ${platform}, endpoint: ${endpoint}`)
 
   if (platform === 'max') {
-    addLog('info', '[auth] MAX platform — using redirect auth')
-    try {
-      const result = await maxRedirectAuth(initData, platform)
-      authResolved = true
-      addLog('step', `[auth] redirect success: user_id=${result.user_id}`)
-
-      void import('./app/App').then(({ App }) => {
-        addLog('step', '[render] switching to App')
-        root.render(
-          <MaxUI>
-            <TonConnectUIProvider>
-              <App session={result} />
-            </TonConnectUIProvider>
-          </MaxUI>,
-        )
-      })
-      return
-    } catch (err: any) {
-      addLog('error', `[auth] redirect auth failed: ${err?.message || String(err)}`)
-      addLog('error', '[render] switching to EntryScreen (auth failed)')
-      void import('./features/entry/EntryScreen').then(({ EntryScreen }) => {
-        root.render(
-          <MaxUI>
-            <TonConnectUIProvider>
-              <EntryScreen />
-            </TonConnectUIProvider>
-          </MaxUI>,
-        )
-      })
-      return
-    }
+    addLog('info', '[auth] MAX platform — using redirect auth via window.location')
+    const redirectUrl = `${supabaseProxyUrl}/api/auth-miniapp?initData=${encodeURIComponent(initData)}&platform=${platform}&callback=${encodeURIComponent(currentUrl)}`
+    addLog('info', `[auth] redirecting to: ${redirectUrl}`)
+    // Use window.location.href — openLink opens external tab, not current WebView
+    window.location.href = redirectUrl
+    return
   }
 
   // Telegram: use direct POST with timeout
@@ -246,8 +221,6 @@ async function init() {
   }
 
   // Fallback: Create hidden iframe for auth communication
-  const currentUrl = window.location.href.split('#')[0]
-
   const iframe = document.createElement('iframe')
   iframe.style.display = 'none'
   document.body.appendChild(iframe)
