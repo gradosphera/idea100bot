@@ -237,7 +237,23 @@ Deno.serve(async (req: Request) => {
     console.log('[auth] request received')
     const body = await req.text()
     console.log('[auth] body length:', body.length)
-    const { initData, platform }: { initData: string; platform: 'telegram' | 'max' } = JSON.parse(body)
+
+    // Support both JSON and form-urlencoded bodies
+    let initData: string | null = null
+    let platform: string | null = null
+
+    const contentType = req.headers.get('content-type') || ''
+    if (contentType.includes('application/json')) {
+      const parsed = JSON.parse(body)
+      initData = parsed.initData || null
+      platform = parsed.platform || null
+    } else {
+      // form-urlencoded (e.g. from HTML form POST or direct calls)
+      const params = new URLSearchParams(body)
+      initData = params.get('initData')
+      platform = params.get('platform')
+    }
+
     console.log('[auth] platform:', platform, 'initData length:', initData?.length)
 
     if (!initData || !platform) {
@@ -246,6 +262,10 @@ Deno.serve(async (req: Request) => {
         headers: { 'Content-Type': 'application/json', ...corsHeaders },
       })
     }
+
+    // Normalize platform value
+    const normalizedPlatform: 'telegram' | 'max' =
+      platform === 'telegram' ? 'telegram' : 'max'
 
     // === Парсим initData ===
     const params = new URLSearchParams(initData)
@@ -296,7 +316,7 @@ Deno.serve(async (req: Request) => {
     let userPhotoBase64: string | null = null
 
     // Telegram: скачиваем аватар через Bot API
-    if (platform === 'telegram' && telegramBotToken && userId) {
+    if (normalizedPlatform === 'telegram' && telegramBotToken && userId) {
       console.log('[auth] downloading telegram avatar via Bot API')
       userPhotoBase64 = await fetchAvatarViaBotApi(telegramBotToken, userId)
     }
@@ -304,7 +324,7 @@ Deno.serve(async (req: Request) => {
     // MAX / общий fallback: скачиваем аватар по URL из initData
     if (!userPhotoBase64 && userPhotoUrl) {
       console.log('[auth] downloading MAX avatar via URL')
-      userPhotoBase64 = await fetchAndConvertAvatar(userPhotoUrl, platform)
+      userPhotoBase64 = await fetchAndConvertAvatar(userPhotoUrl, normalizedPlatform)
     }
 
     // Если ни один способ не сработал — генерируем аватар с инициалами
@@ -319,10 +339,10 @@ Deno.serve(async (req: Request) => {
     console.log('[auth] avatar done, writing to DB')
     let user: any
 
-    console.log('[auth] DB query: platform=' + platform + ' external_id=' + userId)
+    console.log('[auth] DB query: platform=' + normalizedPlatform + ' external_id=' + userId)
     const getResp = await withTimeout(
       fetch(
-        `${supabaseUrl}/rest/v1/users?platform=eq.${platform}&external_id=eq.${userId}&select=*`,
+        `${supabaseUrl}/rest/v1/users?platform=eq.${normalizedPlatform}&external_id=eq.${userId}&select=*`,
         {
           method: 'GET',
           headers: {
@@ -381,7 +401,7 @@ Deno.serve(async (req: Request) => {
             'Prefer': 'return=representation',
           },
           body: JSON.stringify({
-            platform,
+            platform: normalizedPlatform,
             external_id: userId,
             username: userUsername || null,
             first_name: userFirstName || null,
@@ -408,7 +428,7 @@ Deno.serve(async (req: Request) => {
     return new Response(JSON.stringify({
       user_id: user.id,
       external_id: userId,
-      platform,
+      platform: normalizedPlatform,
       username: user.username || userUsername || null,
       first_name: user.first_name || userFirstName || null,
       last_name: user.last_name || userLastName || null,

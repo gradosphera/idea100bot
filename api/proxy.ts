@@ -79,13 +79,15 @@ export default {
     }
 
     // Auth miniapp POST endpoint: /api/auth-miniapp (POST)
-    // Frontend sends initData via POST (avoids URI too long issue)
+    // Frontend sends initData via form POST (form-urlencoded)
     if (url.pathname === '/api/auth-miniapp' && request.method === 'POST') {
       try {
-        const body = await request.json()
-        const initData = body.initData
-        const platform = body.platform || 'max'
-        const callback = body.callback
+        // Parse form-urlencoded body (from HTML form POST)
+        const bodyText = await request.text()
+        const formData = new URLSearchParams(bodyText)
+        const initData = formData.get('initData')
+        const platform = formData.get('platform') || 'max'
+        const callback = formData.get('callback')
 
         if (!initData) {
           return new Response(JSON.stringify({ error: 'Missing initData parameter' }), {
