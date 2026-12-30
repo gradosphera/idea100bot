@@ -211,23 +211,26 @@ export default {
         }
 
         // Parse auth result and redirect back to callback URL
-        // Use window.name to pass auth_result across page navigation.
-        // window.name persists across redirects in the same window,
-        // unlike localStorage which gets cleared when MAX WebView restarts.
+        // Use short auth result (without photo) in URL, photo fetched separately
         const authResult: AuthResponse = JSON.parse(text)
+        const shortResult = {
+          user_id: authResult.user_id,
+          external_id: authResult.external_id,
+          platform: authResult.platform,
+          username: authResult.username,
+          first_name: authResult.first_name,
+          last_name: authResult.last_name,
+          photo_url: authResult.photo_url,
+          is_admin: authResult.is_admin,
+          start_param: authResult.start_param,
+          mini_app_url: authResult.mini_app_url,
+        }
+        const shortJson = JSON.stringify(shortResult)
         const callbackUrl = callback
-          ? `${callback}`
-          : `${url.origin.split('/api')[0]}`
+          ? `${callback}?auth_result=${encodeURIComponent(shortJson)}`
+          : `${url.origin.split('/api')[0]}?auth_result=${encodeURIComponent(shortJson)}`
 
-        // Return HTML that sets window.name with auth_result, then navigates to callback
-        const safeJson = text.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/'/g, "\\'")
-        const safeCallback = callbackUrl.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '\\"')
-        const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><script>
-window.name='auth_result:'+JSON.stringify(${safeJson});
-window.location.replace('${safeCallback}');
-<\/script></head><body></body></html>`
-
-        console.log('[auth-miniapp] redirecting via window.name to:', callbackUrl)
+        console.log('[auth-miniapp] redirecting with short result to:', callbackUrl.substring(0, 150))
 
         return new Response(html, {
           status: 200,

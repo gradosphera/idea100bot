@@ -53,9 +53,21 @@ function getAuthResultFromUrl(): AuthResponse | null {
 
     if (authResultParam) {
       addLog?.('info', '[url] auth_result found, parsing...')
-      const result = JSON.parse(authResultParam)
-      addLog?.('step', `[url] auth success: user_id=${result.user_id}`)
-      return result
+      try {
+        const result: AuthResponse = JSON.parse(authResultParam)
+        addLog?.('step', `[url] auth success: user_id=${result.user_id}`)
+        // Clean URL
+        try {
+          const url = new URL(window.location.href)
+          url.search = ''
+          url.hash = ''
+          window.history.replaceState({}, '', url.toString())
+        } catch {}
+        return result
+      } catch (parseErr) {
+        addLog?.('error', `[url] parse error: ${parseErr}`)
+        return null
+      }
     }
   } catch (err: any) {
     addLog?.('error', `[url] failed to parse auth_result: ${err?.message || String(err)}`)

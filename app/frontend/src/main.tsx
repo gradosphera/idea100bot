@@ -159,11 +159,37 @@ async function init() {
   if (authResultParam) {
     addLog('info', '[auth] auth_result found')
     try {
-      const authResult: AuthResponse = JSON.parse(authResultParam)
+      let authResult: AuthResponse = JSON.parse(authResultParam)
       addLog('step', `[auth] success: user_id=${authResult.user_id}`)
       // Убираем auth_result из URL (both hash and query)
-      const newUrl = window.location.href.split('#')[0]
+      const newUrl = window.location.href.split('#')[0].split('?')[0]
       window.history.replaceState({}, '', newUrl)
+
+      // Fetch photo_base64 from Supabase (not included in short result to avoid URL length issues)
+      if (supabaseProxyUrl && !authResult.photo_base64) {
+        addLog('info', `[auth] fetching photo for user ${authResult.user_id}`)
+        try {
+          const photoResp = await fetch(
+            `${supabaseProxyUrl}/rest/v1/users?select=photo_base64&id=eq.${authResult.user_id}`,
+            {
+              headers: {
+                'apikey': import.meta.env.VITE_SUPABASE_ANON_KEY || '',
+                'Authorization': `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY || ''}`,
+              },
+            }
+          )
+          if (photoResp.ok) {
+            const photoData = await photoResp.json()
+            if (photoData && photoData[0]?.photo_base64) {
+              authResult.photo_base64 = photoData[0].photo_base64
+              addLog('info', '[auth] photo fetched successfully')
+            }
+          }
+        } catch (err) {
+          addLog('warn', `[auth] failed to fetch photo: ${err}`)
+        }
+      }
+
       void import('./app/App').then(({ App }) => {
         addLog('step', '[render] switching to App')
         root.render(
