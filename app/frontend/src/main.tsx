@@ -170,7 +170,7 @@ async function init() {
         addLog('info', `[auth] fetching photo for user ${authResult.user_id}`)
         try {
           const photoResp = await fetch(
-            `${supabaseProxyUrl}/rest/v1/users?select=photo_base64&id=eq.${authResult.user_id}`,
+            `${supabaseProxyUrl}/api/table?table=users&select=photo_base64&id=eq.${authResult.user_id}`,
             {
               headers: {
                 'apikey': import.meta.env.VITE_SUPABASE_ANON_KEY || '',
