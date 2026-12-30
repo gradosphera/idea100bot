@@ -23,6 +23,12 @@ html[data-theme='dark'] body {
   background: #171b20;
 }
 
+@media (prefers-color-scheme: dark) {
+  body {
+    background: #171b20 !important;
+  }
+}
+
 #root {
   height: 100%;
   overflow: auto;
@@ -83,7 +89,6 @@ button {
   background: var(--tg-fallback-accent);
   color: var(--tg-fallback-accent-text);
   font-weight: 600;
-  line-height: 1;
 }
 
 .profile-avatar {
@@ -95,6 +100,7 @@ button {
 }
 
 .profile-avatar.avatar--fallback {
+  display: inline-flex;
   font-size: 48px;
 }
 

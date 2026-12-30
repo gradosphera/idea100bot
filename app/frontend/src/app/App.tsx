@@ -6,7 +6,7 @@ import { Main } from './Main'
 import { InitiativeDetail } from '../features/board/InitiativeDetail'
 import { InitiativeWizard } from '../features/board/InitiativeWizard'
 import { ProfilePage } from '../features/profile/ProfilePage'
-import { parseDeepLink, getStartParam, applyTelegramTheme } from '../platform/platformBridge'
+import { parseDeepLink, getStartParam, applyTelegramTheme, applyMaxTheme } from '../platform/platformBridge'
 
 function InitiativeDetailRoute({
   miniAppURL,
@@ -41,6 +41,8 @@ export function App({ session }: { session: AuthResponse }) {
   useEffect(() => {
     // Применяем тему из Telegram SDK
     applyTelegramTheme()
+    // MAX UI рендерит свой контейнер поверх body — ставим фон на body
+    applyMaxTheme()
 
     const stored = localStorage.getItem('idea100_onboarded')
     if (stored === '1') {

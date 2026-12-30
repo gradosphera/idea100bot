@@ -21,7 +21,7 @@ export function BoardWithDetail({
   const [total, setTotal] = useState(-1)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [selectedInitiative, setSelectedInitiative] = useState<Initiative | null>(null)
   const [track, setTrack] = useState<'all' | InitiativeTrack>('all')
   const [myIdeasMode, setMyIdeasMode] = useState(false)
   const [sort, setSort] = useState<'rating' | 'newest'>('rating')
@@ -134,11 +134,11 @@ export function BoardWithDetail({
   }, [])
 
   const handleOpenCard = useCallback((initiative: Initiative) => {
-    setSelectedId(initiative.id)
+    setSelectedInitiative(initiative)
   }, [])
 
   const handleCloseDetail = useCallback(() => {
-    setSelectedId(null)
+    setSelectedInitiative(null)
   }, [])
 
   const handleSearch = useCallback((e: React.FormEvent) => {
@@ -173,8 +173,6 @@ export function BoardWithDetail({
     observer.observe(sentinelRef.current)
     return () => observer.disconnect()
   }, [offset, loadMore])
-
-  const selectedInitiative = initiatives.find((i) => i.id === selectedId)
 
   return (
     <>

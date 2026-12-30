@@ -435,6 +435,9 @@ export function applyTelegramTheme(): void {
     if (params.button_color) root.style.setProperty('--tg-fallback-accent', params.button_color)
     if (params.secondary_bg_color) root.style.setProperty('--tg-fallback-secondary-bg', params.secondary_bg_color)
     if (params.section_bg_color) root.style.setProperty('--tg-fallback-section-bg', params.section_bg_color)
+
+    // MAX UI рендерит свой контейнер поверх body — ставим фон на body
+    document.body.style.background = scheme === 'dark' ? '#171b20' : ''
   }
 
   // Применяем сразу
@@ -442,6 +445,25 @@ export function applyTelegramTheme(): void {
 
   // Подписываемся на изменения темы
   tg.onEvent?.('themeChanged', apply)
+}
+
+/**
+ * Применяет тему из MAX SDK к body (фон тёмной темы).
+ * MAX UI рендерит свой контейнер поверх body, поэтому CSS не покрывает область под ним.
+ */
+export function applyMaxTheme(): void {
+  const wb = window.WebApp
+  if (!wb) return
+
+  const apply = () => {
+    const scheme = wb.colorScheme || 'light'
+    document.body.style.background = scheme === 'dark' ? '#171b20' : ''
+  }
+
+  apply()
+
+  // MAX SDK не имеет themeChanged, но можно подписаться на initDataChanged
+  wb.onEvent?.('initDataChanged', apply)
 }
 
 // ---------- Инициализация ----------

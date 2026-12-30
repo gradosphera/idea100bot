@@ -7,6 +7,9 @@ function getTimestamp(): string {
 }
 
 function addLog(level: string, message: string) {
+  // Only show when ?debug is present
+  if (!new URLSearchParams(window.location.search).has('debug')) return
+
   const body = document.getElementById('debug-terminal-body')
   const countEl = document.getElementById('debug-terminal-count')
   const terminal = document.getElementById('debug-terminal')
