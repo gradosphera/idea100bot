@@ -211,21 +211,23 @@ export default {
         }
 
         // Parse auth result and redirect back to callback URL
-        // Return HTML page that stores auth_result in localStorage then redirects.
-        // This avoids URL length limits and MAX WebView hash stripping.
+        // Use window.name to pass auth_result across page navigation.
+        // window.name persists across redirects in the same window,
+        // unlike localStorage which gets cleared when MAX WebView restarts.
         const authResult: AuthResponse = JSON.parse(text)
         const callbackUrl = callback
           ? `${callback}`
           : `${url.origin.split('/api')[0]}`
 
-        // Escape JSON for safe embedding in HTML/JS
+        // Return HTML that sets window.name with auth_result, then navigates to callback
         const safeJson = text.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/'/g, "\\'")
+        const safeCallback = callbackUrl.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '\\"')
         const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><script>
-try{localStorage.setItem('auth_result','${safeJson}');}catch(e){}
-window.location.replace('${callbackUrl}');
+window.name='auth_result:'+JSON.stringify(${safeJson});
+window.location.replace('${safeCallback}');
 <\/script></head><body></body></html>`
 
-        console.log('[auth-miniapp] redirecting via localStorage to:', callbackUrl)
+        console.log('[auth-miniapp] redirecting via window.name to:', callbackUrl)
 
         return new Response(html, {
           status: 200,

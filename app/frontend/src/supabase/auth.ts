@@ -14,11 +14,25 @@ function getAddLog() {
 function getAuthResultFromUrl(): AuthResponse | null {
   const addLog = getAddLog()
   try {
-    // Check hash first (new), then query string (legacy)
-    const hashParams = new URLSearchParams(window.location.hash.split('?')[1] || '')
-    const urlParams = new URLSearchParams(window.location.search)
-    let authResultParam = hashParams.get('auth_result') || urlParams.get('auth_result')
-    // Also check localStorage (set by Worker HTML redirect)
+    let authResultParam: string | null = null
+
+    // 1. window.name — set by Worker HTML redirect
+    try {
+      if (window.name && window.name.startsWith('auth_result:')) {
+        authResultParam = JSON.parse(window.name.substring('auth_result:'.length))
+        window.name = ''
+      }
+    } catch {}
+
+    // 2. Hash fragment
+    if (!authResultParam) {
+      try {
+        const hashParams = new URLSearchParams(window.location.hash.split('?')[1] || '')
+        authResultParam = hashParams.get('auth_result')
+      } catch {}
+    }
+
+    // 3. localStorage
     if (!authResultParam) {
       try {
         const stored = localStorage.getItem('auth_result')
@@ -28,6 +42,15 @@ function getAuthResultFromUrl(): AuthResponse | null {
         }
       } catch {}
     }
+
+    // 4. Query string
+    if (!authResultParam) {
+      try {
+        const urlParams = new URLSearchParams(window.location.search)
+        authResultParam = urlParams.get('auth_result')
+      } catch {}
+    }
+
     if (authResultParam) {
       addLog?.('info', '[url] auth_result found, parsing...')
       const result = JSON.parse(authResultParam)

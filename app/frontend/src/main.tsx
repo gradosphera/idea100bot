@@ -118,10 +118,26 @@ async function init() {
   }
 
   // Проверяем есть ли auth_result от redirect auth
-  // Check hash (token-based redirect), localStorage (via Worker HTML redirect), then query string (legacy)
-  const hashParams = new URLSearchParams(window.location.hash.split('?')[1] || '')
-  const urlParams = new URLSearchParams(window.location.search)
-  let authResultParam = hashParams.get('auth_result') || urlParams.get('auth_result')
+  // Check in order: window.name (Worker redirect), hash (direct redirect), localStorage (legacy), query string (legacy)
+  let authResultParam: string | null = null
+
+  // 1. window.name — set by Worker HTML redirect (persists across navigation)
+  try {
+    if (window.name && window.name.startsWith('auth_result:')) {
+      authResultParam = JSON.parse(window.name.substring('auth_result:'.length))
+      window.name = ''
+    }
+  } catch {}
+
+  // 2. Hash fragment — direct redirect with auth_result in URL
+  if (!authResultParam) {
+    try {
+      const hashParams = new URLSearchParams(window.location.hash.split('?')[1] || '')
+      authResultParam = hashParams.get('auth_result')
+    } catch {}
+  }
+
+  // 3. localStorage — set by Worker HTML redirect (may persist in some cases)
   if (!authResultParam) {
     try {
       const stored = localStorage.getItem('auth_result')
@@ -132,8 +148,16 @@ async function init() {
     } catch {}
   }
 
+  // 4. Query string — legacy
+  if (!authResultParam) {
+    try {
+      const urlParams = new URLSearchParams(window.location.search)
+      authResultParam = urlParams.get('auth_result')
+    } catch {}
+  }
+
   if (authResultParam) {
-    addLog('info', '[auth] auth_result found in URL or localStorage')
+    addLog('info', '[auth] auth_result found')
     try {
       const authResult: AuthResponse = JSON.parse(authResultParam)
       addLog('step', `[auth] success: user_id=${authResult.user_id}`)
