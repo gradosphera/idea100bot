@@ -29,7 +29,8 @@ export default {
     // Avatar download endpoint: /api/avatar?url=<telegram_url>
     if (url.pathname === '/api/avatar' && request.method === 'POST') {
       try {
-        const { imageUrl }: { imageUrl: string } = await request.json()
+        const body = (await request.json()) as { imageUrl?: string }
+        const imageUrl = body.imageUrl
         if (!imageUrl) {
           return new Response(JSON.stringify({ error: 'Missing imageUrl' }), {
             status: 400,
@@ -79,15 +80,28 @@ export default {
     }
 
     // Auth miniapp POST endpoint: /api/auth-miniapp (POST)
-    // Frontend sends initData via form POST (form-urlencoded)
+    // Accepts both JSON and form-urlencoded bodies
     if (url.pathname === '/api/auth-miniapp' && request.method === 'POST') {
       try {
-        // Parse form-urlencoded body (from HTML form POST)
-        const bodyText = await request.text()
-        const formData = new URLSearchParams(bodyText)
-        const initData = formData.get('initData')
-        const platform = formData.get('platform') || 'max'
-        const callback = formData.get('callback')
+        const contentType = request.headers.get('content-type') || ''
+        let initData: string | null = null
+        let platform = 'max'
+        let callback: string | null = null
+
+        if (contentType.includes('application/json')) {
+          // JSON body from fetch()
+          const body = JSON.parse(await request.text())
+          initData = body.initData || null
+          platform = body.platform || 'max'
+          callback = body.callback || null
+        } else {
+          // Form-urlencoded body from HTML form POST
+          const bodyText = await request.text()
+          const formData = new URLSearchParams(bodyText)
+          initData = formData.get('initData')
+          platform = formData.get('platform') || 'max'
+          callback = formData.get('callback')
+        }
 
         if (!initData) {
           return new Response(JSON.stringify({ error: 'Missing initData parameter' }), {
