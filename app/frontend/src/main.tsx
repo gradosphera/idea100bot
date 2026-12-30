@@ -165,30 +165,9 @@ async function init() {
       const newUrl = window.location.href.split('#')[0].split('?')[0]
       window.history.replaceState({}, '', newUrl)
 
-      // Fetch photo_base64 from Supabase (not included in short result to avoid URL length issues)
-      if (supabaseProxyUrl && !authResult.photo_base64) {
-        addLog('info', `[auth] fetching photo for user ${authResult.user_id}`)
-        try {
-          const photoResp = await fetch(
-            `${supabaseProxyUrl}/api/table?table=users&select=photo_base64&id=eq.${authResult.user_id}`,
-            {
-              headers: {
-                'apikey': import.meta.env.VITE_SUPABASE_ANON_KEY || '',
-                'Authorization': `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY || ''}`,
-              },
-            }
-          )
-          if (photoResp.ok) {
-            const photoData = await photoResp.json()
-            if (photoData && photoData[0]?.photo_base64) {
-              authResult.photo_base64 = photoData[0].photo_base64
-              addLog('info', '[auth] photo fetched successfully')
-            }
-          }
-        } catch (err) {
-          addLog('warn', `[auth] failed to fetch photo: ${err}`)
-        }
-      }
+      // Photo_base64 not included in short auth result (URL length limit).
+      // App will load photo on demand if needed.
+      addLog('info', `[auth] rendering app without photo_base64 (user_id=${authResult.user_id})`)
 
       void import('./app/App').then(({ App }) => {
         addLog('step', '[render] switching to App')
