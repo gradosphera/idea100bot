@@ -232,10 +232,10 @@ export default {
 
         console.log('[auth-miniapp] redirecting with short result to:', callbackUrl.substring(0, 150))
 
-        return new Response(html, {
-          status: 200,
+        return new Response(null, {
+          status: 302,
           headers: {
-            'Content-Type': 'text/html',
+            'Location': callbackUrl,
             'access-control-allow-origin': '*',
           },
         })
