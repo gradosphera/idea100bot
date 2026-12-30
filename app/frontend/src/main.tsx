@@ -9,6 +9,7 @@ import './styles.css'
 import './features/entry/EntryScreen.css'
 import './components/LoadingScreen.css'
 import { getPlatformAsync, getInitDataRaw, ready, expand } from './platform/platformBridge'
+import { maxRedirectAuth } from './supabase/auth'
 import { LoadingScreen } from './components/LoadingScreen'
 import { addLog } from './debugTerminal'
 
@@ -163,18 +164,59 @@ async function init() {
 
   addLog('info', '[auth] no auth_result — authenticating via Cloudflare Worker')
 
-  // Telegram supports fetch — use direct POST, no iframe needed
-  // MAX WebView blocks HTTP — falls back to iframe form submit below
+  // MAX WebView blocks all HTTP requests (fetch/XHR). Use redirect auth.
+  // Telegram supports fetch — use direct POST with timeout.
   const endpoint = `${supabaseProxyUrl}/api/auth-miniapp`
+  addLog('info', `[auth] platform: ${platform}, endpoint: ${endpoint}`)
+
+  if (platform === 'max') {
+    addLog('info', '[auth] MAX platform — using redirect auth')
+    try {
+      const result = await maxRedirectAuth(initData, platform)
+      authResolved = true
+      addLog('step', `[auth] redirect success: user_id=${result.user_id}`)
+
+      void import('./app/App').then(({ App }) => {
+        addLog('step', '[render] switching to App')
+        root.render(
+          <MaxUI>
+            <TonConnectUIProvider>
+              <App session={result} />
+            </TonConnectUIProvider>
+          </MaxUI>,
+        )
+      })
+      return
+    } catch (err: any) {
+      addLog('error', `[auth] redirect auth failed: ${err?.message || String(err)}`)
+      addLog('error', '[render] switching to EntryScreen (auth failed)')
+      void import('./features/entry/EntryScreen').then(({ EntryScreen }) => {
+        root.render(
+          <MaxUI>
+            <TonConnectUIProvider>
+              <EntryScreen />
+            </TonConnectUIProvider>
+          </MaxUI>,
+        )
+      })
+      return
+    }
+  }
+
+  // Telegram: use direct POST with timeout
   addLog('info', `[auth] POST to ${endpoint}`)
+  const controller = new AbortController()
+  const timeoutId = setTimeout(() => controller.abort(), 30000)
 
   try {
     const resp = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ initData, platform }),
+      signal: controller.signal,
     })
 
+    clearTimeout(timeoutId)
     const text = await resp.text()
     addLog('info', `[auth] response status: ${resp.status}, body (first 200): ${text.substring(0, 200)}`)
 
@@ -198,6 +240,7 @@ async function init() {
     })
     return
   } catch (err: any) {
+    clearTimeout(timeoutId)
     addLog('warn', `[auth] fetch failed: ${err?.message || String(err)}, falling back to iframe`)
     // Fallback: iframe form submit for browsers that block fetch
   }

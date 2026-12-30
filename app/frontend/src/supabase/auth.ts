@@ -33,7 +33,7 @@ function getAuthResultFromUrl(): AuthResponse | null {
  * MAX SDK transport не имеет HTTP API — только event-based API.
  * Используем openLink для перенаправления на Cloudflare Worker.
  */
-function maxRedirectAuth(
+export function maxRedirectAuth(
   initData: string,
   platform: 'telegram' | 'max',
 ): Promise<AuthResponse> {
