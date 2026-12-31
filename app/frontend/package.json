@@ -18,6 +18,7 @@
   "dependencies": {
     "@maxhub/max-ui": "^0.9.2",
     "@supabase/supabase-js": "^2.49.1",
+    "@tma.js/sdk": "^4.0.0",
     "@ton/core": "^0.57.0",
     "@tonconnect/sdk": "^3.0.5",
     "@tonconnect/ui-react": "^2.0.9",

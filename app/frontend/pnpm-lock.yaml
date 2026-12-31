@@ -14,6 +14,9 @@ importers:
       '@supabase/supabase-js':
         specifier: ^2.49.1
         version: 2.120.1
+      '@tma.js/sdk':
+        specifier: ^4.0.0
+        version: 4.0.0(typescript@5.9.3)
       '@ton/core':
         specifier: ^0.57.0
         version: 0.57.0(@ton/crypto@4.0.2)
@@ -685,6 +688,16 @@ packages:
       '@opentelemetry/api':
         optional: true
 
+  '@tma.js/bridge@4.0.0':
+    resolution: {integrity: sha512-JfuO2SzT5X1zOdaW51SqHGW3gs2GFOaCPne2yEQ2rWK6RfE/omvTyUEwhgWeHXKOy/ynH32D39E2y4t8JRDeCQ==}
+
+  '@tma.js/init-data@4.0.0':
+    resolution: {integrity: sha512-nsRiS9ZWylucyMIKQ/oWlii/9AiiRHRCR8vzTcKXx9mOon72tB/nDg94dwN+OyJeMWPO5pM9GDrmNPcPIt2zqw==}
+    engines: {node: '>=20'}
+
+  '@tma.js/sdk@4.0.0':
+    resolution: {integrity: sha512-IqLbq9N9gEZv+J7oXuVh1dCuNF2VYxefk/szwzA9iekJZX3kyP/iIxzo+tkq4T6PzOgDpUCMgQ3qh1zTaUh/tA==}
+
   '@ton/core@0.57.0':
     resolution: {integrity: sha512-UOehEXEV5yqi+17qmmWdD01YfVgQlYtitSm5OfN/WMg6PAMkt+Uf91JRC4mdPNtkKDhyKuujJuhYs6QiOsHPfw==}
     peerDependencies:
@@ -790,6 +803,9 @@ packages:
 
   electron-to-chromium@1.5.422:
     resolution: {integrity: sha512-UvA/32XqrLDdZSn7Jllo1AYNcWji/G0d5M0GTViE7KoGBiMunw3a34Sb2KO4ZZyrSEhqsxFoVhWWJshdyfKqJA==}
+
+  error-kid@3.1.0:
+    resolution: {integrity: sha512-MCUnDB4xQr9lhZBsLDAoGdLJbpfw+DCFX/0MBI4e9frnP7UQMHIoSHjBI8LTC25VPToVescMqMt7Ir57+xBI7A==}
 
   esbuild@0.25.12:
     resolution: {integrity: sha512-bbPBYYrtZbkt6Os6FiTLCTFxvq4tt3JKall1vRwshA3fdVztsLAatFaZobhkBC8/BrPetoa0oksYoKXoG4ryJg==}
@@ -978,6 +994,14 @@ packages:
     hasBin: true
     peerDependencies:
       browserslist: '>= 4.21.0'
+
+  valibot@1.6.0:
+    resolution: {integrity: sha512-r8Cpu38zehdfONp8KbtWDDAFR3S3sklmSm0hAn61yC5WUKJvMr4LTds+c3kQqkjw4bKliHlo29doqZk0mbiTXQ==}
+    peerDependencies:
+      typescript: '>=5'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
 
   vite@6.4.3:
     resolution: {integrity: sha512-NTKlcQjlAK7MlQoyb6LgaqHc8sso/pVyUJYWMws3jg21uTJw/LddqIFPcPqP6PzpgbIcZyKI85sFE4HBrQDA8A==}
@@ -1487,6 +1511,29 @@ snapshots:
       '@supabase/realtime-js': 2.120.1
       '@supabase/storage-js': 2.120.1
 
+  '@tma.js/bridge@4.0.0(typescript@5.9.3)':
+    dependencies:
+      error-kid: 3.1.0
+      valibot: 1.6.0(typescript@5.9.3)
+    transitivePeerDependencies:
+      - typescript
+
+  '@tma.js/init-data@4.0.0(typescript@5.9.3)':
+    dependencies:
+      error-kid: 3.1.0
+      valibot: 1.6.0(typescript@5.9.3)
+    transitivePeerDependencies:
+      - typescript
+
+  '@tma.js/sdk@4.0.0(typescript@5.9.3)':
+    dependencies:
+      '@tma.js/bridge': 4.0.0(typescript@5.9.3)
+      '@tma.js/init-data': 4.0.0(typescript@5.9.3)
+      error-kid: 3.1.0
+      valibot: 1.6.0(typescript@5.9.3)
+    transitivePeerDependencies:
+      - typescript
+
   '@ton/core@0.57.0(@ton/crypto@4.0.2)':
     dependencies:
       '@ton/crypto': 4.0.2
@@ -1619,6 +1666,8 @@ snapshots:
   deepmerge@4.3.1: {}
 
   electron-to-chromium@1.5.422: {}
+
+  error-kid@3.1.0: {}
 
   esbuild@0.25.12:
     optionalDependencies:
@@ -1824,6 +1873,10 @@ snapshots:
       browserslist: 4.28.9
       escalade: 3.2.0
       picocolors: 1.1.1
+
+  valibot@1.6.0(typescript@5.9.3):
+    optionalDependencies:
+      typescript: 5.9.3
 
   vite@6.4.3(@types/node@22.19.19)(tsx@4.23.13):
     dependencies:

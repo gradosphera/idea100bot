@@ -54,13 +54,15 @@ export function InitiativeDetail({
 
 
 
+  const backBtnCleanupRef = useRef<(() => void) | undefined>(undefined)
+
   useEffect(() => {
     document.documentElement.classList.add('modal-open')
 
     // Telegram WebApp SDK загружается синхронно — вызываем сразу
     try {
       backButton.show()
-      backButton.onClick(onClose)
+      backBtnCleanupRef.current = backButton.onClick(onClose) as (() => void) | undefined
     } catch {
       // BackButton not supported
     }
@@ -68,7 +70,8 @@ export function InitiativeDetail({
     return () => {
       document.documentElement.classList.remove('modal-open')
       try {
-        backButton.offClick(onClose)
+        // @tma.js/sdk onClick returns cleanup function — call it on unmount
+        backBtnCleanupRef.current?.()
         backButton.hide()
       } catch {
         // BackButton not supported
@@ -202,12 +205,6 @@ export function InitiativeDetail({
   return (
     <div className="post-detail">
       <div className="post-detail__scroll">
-        <div className="post-detail__header">
-          <button type="button" className="post-detail__back-btn" onClick={onClose} aria-label="Назад">
-            <TelegramIcon name="arrow-left" />
-            Назад
-          </button>
-        </div>
         <div className="post-detail__content">
           <h1>{initiative.title}</h1>
 
