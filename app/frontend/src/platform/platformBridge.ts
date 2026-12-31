@@ -268,31 +268,79 @@ export function parseDeepLink(startParam: string | undefined): number | null {
 
 // ---------- BackButton ----------
 
+/**
+ * Показывает системную кнопку "назад" в Telegram.
+ * Работает напрямую через postEvent (не требует инициализированного SDK).
+ * tg.BackButton.show() не работает без инициализированного SDK.
+ */
+function tgShowBackButton(): void {
+  const tg = window.Telegram?.WebApp
+  if (!tg) return
+  // Новый API (v6.1+): tg.postEvent('web_app_setup_back_button', ...)
+  if (typeof (tg as any).postEvent === 'function') {
+    ;(tg as any).postEvent('web_app_setup_back_button', { is_visible: true })
+    return
+  }
+  // Старый API: showBackButton()
+  if (typeof (tg as any).showBackButton === 'function') {
+    ;(tg as any).showBackButton()
+  }
+}
+
+/**
+ * Скрывает системную кнопку "назад" в Telegram.
+ */
+function tgHideBackButton(): void {
+  const tg = window.Telegram?.WebApp
+  if (!tg) return
+  if (typeof (tg as any).postEvent === 'function') {
+    ;(tg as any).postEvent('web_app_setup_back_button', { is_visible: false })
+    return
+  }
+  if (typeof (tg as any).hideBackButton === 'function') {
+    ;(tg as any).hideBackButton()
+  }
+}
+
+/**
+ * Подписывается на клик системной кнопки "назад" в Telegram.
+ */
+function tgOnBackButton(cb: () => void): void {
+  const tg = window.Telegram?.WebApp
+  if (!tg) return
+  // Новый API: tg.onEvent('back_button_pressed', cb)
+  if (typeof (tg as any).onEvent === 'function') {
+    ;(tg as any).onEvent('back_button_pressed', cb)
+    return
+  }
+  // Старый API: tg.onClick(cb)
+  if (typeof (tg as any).onClick === 'function') {
+    ;(tg as any).onClick(cb)
+  }
+}
+
 function getBackButton(): WebAppBackButton | undefined {
   const tg = window.Telegram?.WebApp
   if (tg) {
-    // Старый API: showBackButton/hideBackButton — принудительно показывает кнопку "назад"
-    if (typeof (tg as any).showBackButton === 'function') return tg as unknown as WebAppBackButton
-    // Новый API (Mini Apps v6.1+): tg.BackButton
     if (tg.BackButton) return tg.BackButton as unknown as WebAppBackButton
+    if (typeof (tg as any).showBackButton === 'function') return tg as unknown as WebAppBackButton
   }
   const wb = window.WebApp
   if (wb) {
-    // MAX: showBackButton/hideBackButton или BackButton объект
-    if (typeof (wb as any).showBackButton === 'function') return wb as unknown as WebAppBackButton
     if ((wb as any).BackButton) return (wb as any).BackButton as unknown as WebAppBackButton
+    if (typeof (wb as any).showBackButton === 'function') return wb as unknown as WebAppBackButton
   }
   return undefined
 }
 
 function getBackButtonObject(): object | undefined {
   if (window.Telegram?.WebApp) {
-    if (typeof (window.Telegram.WebApp as any).showBackButton === 'function') return window.Telegram.WebApp
     if ((window.Telegram.WebApp as any).BackButton) return window.Telegram.WebApp
+    if (typeof (window.Telegram.WebApp as any).showBackButton === 'function') return window.Telegram.WebApp
   }
   if (window.WebApp) {
-    if (typeof (window.WebApp as any).showBackButton === 'function') return window.WebApp
     if ((window.WebApp as any).BackButton) return window.WebApp
+    if (typeof (window.WebApp as any).showBackButton === 'function') return window.WebApp
   }
   return undefined
 }
@@ -301,9 +349,7 @@ export const backButton = {
   show(): void {
     const tg = window.Telegram?.WebApp
     if (tg) {
-      // Старый API — принудительно показывает кнопку "назад"
-      if (typeof (tg as any).showBackButton === 'function') { (tg as any).showBackButton(); return }
-      if (tg.BackButton) tg.BackButton.show?.()
+      tgShowBackButton()
       return
     }
     const wb = window.WebApp
@@ -315,8 +361,7 @@ export const backButton = {
   hide(): void {
     const tg = window.Telegram?.WebApp
     if (tg) {
-      if (typeof (tg as any).hideBackButton === 'function') { (tg as any).hideBackButton(); return }
-      if (tg.BackButton) tg.BackButton.hide?.()
+      tgHideBackButton()
       return
     }
     const wb = window.WebApp
@@ -328,8 +373,7 @@ export const backButton = {
   onClick(cb: () => void): void {
     const tg = window.Telegram?.WebApp
     if (tg) {
-      if (tg.BackButton) tg.BackButton.onClick?.(cb)
-      else if (typeof (tg as any).onClick === 'function') (tg as any).onClick(cb)
+      tgOnBackButton(cb)
       return
     }
     const wb = window.WebApp
@@ -341,8 +385,9 @@ export const backButton = {
   offClick(cb: () => void): void {
     const tg = window.Telegram?.WebApp
     if (tg) {
-      if (tg.BackButton) tg.BackButton.offClick?.(cb)
-      else if (typeof (tg as any).offClick === 'function') (tg as any).offClick(cb)
+      if (typeof (tg as any).offEvent === 'function') {
+        ;(tg as any).offEvent('back_button_pressed', cb)
+      }
       return
     }
     const wb = window.WebApp
