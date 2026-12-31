@@ -56,42 +56,17 @@ export function InitiativeDetail({
 
   useEffect(() => {
     document.documentElement.classList.add('modal-open')
-    let intervalId: ReturnType<typeof setInterval> | undefined
-    let attempts = 0
-    const maxAttempts = 30 // 3 секунды максимум
 
-    const setupBackButton = () => {
-      try {
-        backButton.show()
-        backButton.onClick(onClose)
-        return true
-      } catch {
-        return false
-      }
-    }
-
-    // Telegram BackButton инициализируется асинхронно
-    // Сначала ждём появления объекта, потом показываем
-    if (!backButton.exists) {
-      intervalId = setInterval(() => {
-        attempts++
-        if (backButton.exists && setupBackButton()) {
-          clearInterval(intervalId!)
-          intervalId = undefined
-        } else if (attempts >= maxAttempts) {
-          clearInterval(intervalId!)
-          intervalId = undefined
-        }
-      }, 100)
-    } else {
-      setupBackButton()
+    // Telegram WebApp SDK загружается синхронно — вызываем сразу
+    try {
+      backButton.show()
+      backButton.onClick(onClose)
+    } catch {
+      // BackButton not supported
     }
 
     return () => {
       document.documentElement.classList.remove('modal-open')
-      if (intervalId) {
-        clearInterval(intervalId)
-      }
       try {
         backButton.offClick(onClose)
         backButton.hide()
