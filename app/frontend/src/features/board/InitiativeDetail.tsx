@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getInitiative, toggleVote, type Initiative, type InitiativeComment, type InitiativeModeratorStatus } from '../../supabase/initiatives'
 import type { AuthResponse } from '../../supabase/types'
-import { haptic, backButton, sharePost } from '../../platform/platformBridge'
+import { haptic, sharePost } from '../../platform/platformBridge'
 import { CommentCard } from './CommentCard'
 import { CommentComposer } from './CommentComposer'
 import { getTrackLabel, getTrackIcon, getTrackColor, quarterToRange } from '../../config/tracks'
@@ -54,49 +54,38 @@ export function InitiativeDetail({
 
 
 
-  const touchStartX = useRef(0)
-  const touchStartY = useRef(0)
+  const pointerStartX = useRef(0)
+  const pointerStartY = useRef(0)
+  const swiping = useRef(false)
 
   useEffect(() => {
     document.documentElement.classList.add('modal-open')
+  }, [])
 
-    try {
-      backButton.show()
-      backButton.onClick(onClose)
-    } catch {
-      // BackButton not supported
-    }
-
-    return () => {
-      document.documentElement.classList.remove('modal-open')
-      try {
-        backButton.offClick(onClose)
-        backButton.hide()
-      } catch {
-        // BackButton not supported
-      }
-    }
-  }, [onClose])
-
-  // Swipe left to go back
+  // Swipe left / pull from left edge to go back
   useEffect(() => {
-    const handleTouchStart = (e: TouchEvent) => {
-      touchStartX.current = e.touches[0].clientX
-      touchStartY.current = e.touches[0].clientY
+    const handlePointerDown = (e: PointerEvent) => {
+      // Only left edge swipe (within 30px from left edge)
+      if (e.clientX > 30) return
+      pointerStartX.current = e.clientX
+      pointerStartY.current = e.clientY
+      swiping.current = true
     }
-    const handleTouchEnd = (e: TouchEvent) => {
-      const dx = e.changedTouches[0].clientX - touchStartX.current
-      const dy = Math.abs(e.changedTouches[0].clientY - touchStartY.current)
-      // Only horizontal swipe, threshold 80px, minimal vertical movement
-      if (dx > 80 && dy < 50) {
+    const handlePointerUp = (e: PointerEvent) => {
+      if (!swiping.current) return
+      swiping.current = false
+      const dx = e.clientX - pointerStartX.current
+      const dy = Math.abs(e.clientY - pointerStartY.current)
+      // Swipe right at least 60px with minimal vertical drift
+      if (dx > 60 && dy < 80) {
         onClose()
       }
     }
-    document.addEventListener('touchstart', handleTouchStart, { passive: true })
-    document.addEventListener('touchend', handleTouchEnd, { passive: true })
+    document.addEventListener('pointerdown', handlePointerDown, { passive: true })
+    document.addEventListener('pointerup', handlePointerUp, { passive: true })
     return () => {
-      document.removeEventListener('touchstart', handleTouchStart)
-      document.removeEventListener('touchend', handleTouchEnd)
+      document.removeEventListener('pointerdown', handlePointerDown)
+      document.removeEventListener('pointerup', handlePointerUp)
     }
   }, [onClose])
 
