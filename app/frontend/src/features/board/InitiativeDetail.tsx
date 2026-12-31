@@ -202,6 +202,12 @@ export function InitiativeDetail({
   return (
     <div className="post-detail">
       <div className="post-detail__scroll">
+        <div className="post-detail__header">
+          <button type="button" className="post-detail__back-btn" onClick={onClose} aria-label="Назад">
+            <TelegramIcon name="arrow-left" />
+            Назад
+          </button>
+        </div>
         <div className="post-detail__content">
           <h1>{initiative.title}</h1>
 

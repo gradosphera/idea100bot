@@ -1074,6 +1074,28 @@ html[data-theme='dark'] .initiative-wizard__quarter-row small {
   -webkit-overflow-scrolling: touch;
 }
 
+.post-detail__header {
+  padding: 8px 0 12px;
+}
+
+.post-detail__back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: none;
+  color: var(--tg-fallback-link);
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 4px 0;
+  font-family: inherit;
+}
+
+.post-detail__back-btn:active {
+  opacity: 0.6;
+}
+
 .post-detail__content h1 {
   font-size: 20px;
   font-weight: 700;
