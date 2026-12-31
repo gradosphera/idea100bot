@@ -270,25 +270,28 @@ export function parseDeepLink(startParam: string | undefined): number | null {
 
 import { init, backButton as sdkBackButton } from '@tma.js/sdk'
 
-let sdkInitialized = false
+// true только если init() @tma.js/sdk УСПЕШНО завершился
+let sdkReady = false
 
 /**
  * Инициализирует @tma.js/sdk для Telegram.
  * Вызывается один раз после определения платформы, только для Telegram.
  * Не инициализируется если загружены только stub'ы (нет initData).
+ * Если init() не удаётся (HashRouter переписывает URL — нет launch params),
+ * fallback идёт на window.Telegram.WebApp.BackButton напрямую.
  */
 export function initTelegramSdk(): void {
-  if (sdkInitialized) return
+  if (sdkReady) return
   if (typeof window === 'undefined') return
   // Не инициализируем если это только stub (нет initData от реального SDK)
   if (!window.Telegram?.WebApp?.initData) return
 
   try {
     init()
-    sdkInitialized = true
+    sdkReady = true
   } catch {
-    // SDK failed — degrade gracefully, existing window.Telegram.WebApp still works
-    sdkInitialized = true
+    // init() failed (e.g. LaunchParamsRetrieveError) — fall back to raw Telegram SDK
+    sdkReady = false
   }
 }
 
@@ -301,16 +304,14 @@ interface BackButtonApi extends WebAppBackButton {
 let fallbackBackButton: WebAppBackButton | undefined
 
 function getBackButton(): BackButtonApi | undefined {
-  // @tma.js/sdk — основной путь
-  if (sdkInitialized) {
+  // @tma.js/sdk — только если init() успешно
+  if (sdkReady) {
     return {
       show() {
         try {
           if (!sdkBackButton.isMounted()) sdkBackButton.mount()
           sdkBackButton.show()
-        } catch {
-          // degrade
-        }
+        } catch { /* degrade */ }
       },
       hide() {
         try { sdkBackButton.hide() } catch { /* degrade */ }
@@ -327,7 +328,7 @@ function getBackButton(): BackButtonApi | undefined {
     }
   }
 
-  // Fallback: raw Telegram WebApp SDK
+  // Fallback: raw Telegram WebApp SDK (загружен клиентом Telegram)
   const tg = window.Telegram?.WebApp
   if (tg) {
     if (tg.BackButton) return tg.BackButton as unknown as BackButtonApi
@@ -392,7 +393,7 @@ export const backButton = {
     return btn?.visible ?? false
   },
   get exists(): boolean {
-    return sdkInitialized && sdkBackButton.isSupported() || getBackButton() !== undefined
+    return sdkReady || getBackButton() !== undefined
   },
 }
 
