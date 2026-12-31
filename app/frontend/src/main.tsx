@@ -8,7 +8,7 @@ import { createRoot } from 'react-dom/client'
 import './styles.css'
 import './features/entry/EntryScreen.css'
 import './components/LoadingScreen.css'
-import { getPlatformAsync, getInitDataRaw, ready, expand, initTelegramSdk } from './platform/platformBridge'
+import { getPlatformAsync, getInitDataRaw, ready, expand } from './platform/platformBridge'
 import { LoadingScreen } from './components/LoadingScreen'
 import { addLog } from './debugTerminal'
 
@@ -48,12 +48,6 @@ async function init() {
 
   const platform = await getPlatformAsync()
   addLog('step', `[platform] detected: ${platform}`)
-
-  // Инициализируем @tma.js/sdk только для Telegram (не для MAX)
-  if (platform === 'telegram') {
-    initTelegramSdk()
-    addLog('info', '[sdk] @tma.js/sdk initialized')
-  }
 
   const initData = getInitDataRaw()
   if (initData) {

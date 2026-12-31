@@ -268,31 +268,20 @@ export function parseDeepLink(startParam: string | undefined): number | null {
 
 // ---------- BackButton ----------
 
-import { init, backButton as sdkBackButton } from '@tma.js/sdk'
-
-// true только если init() @tma.js/sdk УСПЕШНО завершился
-let sdkReady = false
-
 /**
- * Инициализирует @tma.js/sdk для Telegram.
- * Вызывается один раз после определения платформы, только для Telegram.
- * Не инициализируется если загружены только stub'ы (нет initData).
- * Если init() не удаётся (HashRouter переписывает URL — нет launch params),
- * fallback идёт на window.Telegram.WebApp.BackButton напрямую.
+ * Определяет, загружен ли реальный Telegram WebApp SDK
+ * (а не stub из webAppStubs.ts).
  */
-export function initTelegramSdk(): void {
-  if (sdkReady) return
-  if (typeof window === 'undefined') return
-  // Не инициализируем если это только stub (нет initData от реального SDK)
-  if (!window.Telegram?.WebApp?.initData) return
-
-  try {
-    init()
-    sdkReady = true
-  } catch {
-    // init() failed (e.g. LaunchParamsRetrieveError) — fall back to raw Telegram SDK
-    sdkReady = false
-  }
+function isRealTelegramSdk(): boolean {
+  const tg = window.Telegram?.WebApp
+  if (!tg) return false
+  // Реальный SDK имеет initData (передаётся через URL клиентом Telegram)
+  if (tg.initData && tg.initData.length > 0) return true
+  // Или initDataUnsafe с реальными данными
+  if (tg.initDataUnsafe?.user?.id) return true
+  // Или initDataUnsafe с realData (inline mode)
+  if ((tg as any).realData) return true
+  return false
 }
 
 type BackButtonHandler = () => void
@@ -301,41 +290,17 @@ interface BackButtonApi extends WebAppBackButton {
   onClick(cb: BackButtonHandler): (() => void) | void
 }
 
-let fallbackBackButton: WebAppBackButton | undefined
-
 function getBackButton(): BackButtonApi | undefined {
-  // @tma.js/sdk — только если init() успешно
-  if (sdkReady) {
-    return {
-      show() {
-        try {
-          if (!sdkBackButton.isMounted()) sdkBackButton.mount()
-          sdkBackButton.show()
-        } catch { /* degrade */ }
-      },
-      hide() {
-        try { sdkBackButton.hide() } catch { /* degrade */ }
-      },
-      onClick(cb: BackButtonHandler) {
-        try { return sdkBackButton.onClick(cb) } catch { /* degrade */ }
-      },
-      offClick(cb: BackButtonHandler) {
-        try { sdkBackButton.offClick(cb) } catch { /* degrade */ }
-      },
-      get visible() {
-        try { return sdkBackButton.isVisible() } catch { return false }
-      },
-    }
-  }
-
-  // Fallback: raw Telegram WebApp SDK (загружен клиентом Telegram)
+  // Telegram: используем нативный Telegram WebApp SDK
   const tg = window.Telegram?.WebApp
-  if (tg) {
+  if (tg && isRealTelegramSdk()) {
+    // Новый API (Mini Apps v6.1+): tg.BackButton
     if (tg.BackButton) return tg.BackButton as unknown as BackButtonApi
+    // Старый API: showBackButton/hideBackButton + onEvent('backButtonClicked')
     if (typeof (tg as any).showBackButton === 'function') {
-      if (!fallbackBackButton) {
+      if (!tg._mtongaBackButton) {
         const handlers: Array<BackButtonHandler> = []
-        fallbackBackButton = {
+        tg._mtongaBackButton = {
           show() { (tg as any).showBackButton?.() },
           hide() { (tg as any).hideBackButton?.() },
           onClick(cb: BackButtonHandler) {
@@ -348,13 +313,13 @@ function getBackButton(): BackButtonApi | undefined {
             tg.offEvent?.('backButtonClicked', cb)
           },
           get visible() { return false },
-        }
+        } as unknown as BackButtonApi
       }
-      return fallbackBackButton as BackButtonApi
+      return tg._mtongaBackButton as BackButtonApi
     }
   }
 
-  // Fallback: MAX WebApp
+  // MAX WebApp
   const wb = window.WebApp
   if (wb) {
     if ((wb as any).BackButton) return (wb as any).BackButton as unknown as BackButtonApi
@@ -393,7 +358,7 @@ export const backButton = {
     return btn?.visible ?? false
   },
   get exists(): boolean {
-    return sdkReady || getBackButton() !== undefined
+    return getBackButton() !== undefined
   },
 }
 
