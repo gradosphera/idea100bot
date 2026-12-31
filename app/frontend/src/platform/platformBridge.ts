@@ -271,9 +271,10 @@ export function parseDeepLink(startParam: string | undefined): number | null {
 function getBackButton(): WebAppBackButton | undefined {
   const tg = window.Telegram?.WebApp
   if (tg) {
+    // Telegram WebApp SDK предоставляет BackButton как объект с onClick/offClick
     if (tg.BackButton) return tg.BackButton as unknown as WebAppBackButton
+    // Fallback: showBackButton/hideBackButton + onEvent('backButtonClicked')
     if (typeof (tg as any).showBackButton === 'function') {
-      // Создаём wrapper когда реального BackButton объекта нет
       if (!tg._mtongaBackButton) {
         const handlers: Array<() => void> = []
         tg._mtongaBackButton = {
@@ -281,6 +282,7 @@ function getBackButton(): WebAppBackButton | undefined {
           hide() { (tg as any).hideBackButton?.() },
           onClick(cb: () => void) {
             handlers.push(cb)
+            // Telegram SDK: onEvent('backButtonClicked', cb)
             tg.onEvent?.('backButtonClicked', cb)
           },
           offClick(cb: () => void) {
