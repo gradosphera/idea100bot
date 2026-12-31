@@ -151,7 +151,39 @@ export default {
           })
         }
 
-        // Return JSON directly — caller (fetch or iframe) handles it
+        // Parse auth result
+        const authResult: AuthResponse = JSON.parse(text)
+        const shortResult = {
+          user_id: authResult.user_id,
+          external_id: authResult.external_id,
+          platform: authResult.platform,
+          username: authResult.username,
+          first_name: authResult.first_name,
+          last_name: authResult.last_name,
+          photo_url: authResult.photo_url,
+          is_admin: authResult.is_admin,
+          start_param: authResult.start_param,
+          mini_app_url: authResult.mini_app_url,
+        }
+
+        // For MAX platform: return HTML with postMessage so iframe can send it to parent
+        if (platform === 'max') {
+          const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Auth</title></head><body><script>
+            var result = ${JSON.stringify(shortResult)};
+            window.parent.postMessage({ type: 'auth_result', data: result }, '*');
+            // Also store in window.name for redirect fallback
+            window.name = 'auth_result:' + JSON.stringify(result);
+          </script></body></html>`
+          return new Response(html, {
+            status: 200,
+            headers: {
+              'Content-Type': 'text/html',
+              'access-control-allow-origin': '*',
+            },
+          })
+        }
+
+        // For Telegram: return JSON directly
         return new Response(text, {
           status: 200,
           headers: {
@@ -211,7 +243,6 @@ export default {
         }
 
         // Parse auth result and redirect back to callback URL
-        // Use short auth result (without photo) in URL, photo fetched separately
         const authResult: AuthResponse = JSON.parse(text)
         const shortResult = {
           user_id: authResult.user_id,

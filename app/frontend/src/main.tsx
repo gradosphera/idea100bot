@@ -209,58 +209,10 @@ async function init() {
   addLog('info', `[auth] platform: ${platform}, endpoint: ${endpoint}`)
 
   if (platform === 'max') {
-    addLog('info', '[auth] MAX platform — using iframe form submit')
-    // Use iframe form submit (same as Telegram fallback) — more reliable than redirect
-    const iframe = document.createElement('iframe')
-    iframe.style.display = 'none'
-    document.body.appendChild(iframe)
-
-    const form = document.createElement('form')
-    form.action = `${supabaseProxyUrl}/api/auth-miniapp`
-    form.method = 'POST'
-    form.style.display = 'none'
-
-    const initDataField = document.createElement('input')
-    initDataField.type = 'hidden'
-    initDataField.name = 'initData'
-    initDataField.value = initData
-    form.appendChild(initDataField)
-
-    const platformField = document.createElement('input')
-    platformField.type = 'hidden'
-    platformField.name = 'platform'
-    platformField.value = platform
-
-    const callbackField = document.createElement('input')
-    callbackField.type = 'hidden'
-    callbackField.name = 'callback'
-    callbackField.value = currentUrl
-    form.appendChild(callbackField)
-
-    document.body.appendChild(form)
-    addLog('info', '[auth] submitting iframe form for MAX...')
-    form.submit()
-
-    const handleMessage = (event: MessageEvent) => {
-      if (event.data?.type === 'auth_result') {
-        authResolved = true
-        addLog('info', '[auth] received postMessage from MAX iframe')
-        const authResult: AuthResponse = event.data.data
-        addLog('step', `[auth] success: user_id=${authResult.user_id}`)
-        window.removeEventListener('message', handleMessage)
-
-        void import('./app/App').then(({ App }) => {
-          addLog('step', '[render] switching to App')
-          root.render(
-            <MaxUI>
-              <App session={authResult} />
-            </MaxUI>,
-          )
-        })
-      }
-    }
-
-    window.addEventListener('message', handleMessage)
+    addLog('info', '[auth] MAX platform — using redirect auth via window.location')
+    const redirectUrl = `${supabaseProxyUrl}/api/auth-miniapp?initData=${encodeURIComponent(initData)}&platform=${platform}&callback=${encodeURIComponent(currentUrl)}`
+    addLog('info', `[auth] redirecting to: ${redirectUrl}`)
+    window.location.href = redirectUrl
     return
   }
 
