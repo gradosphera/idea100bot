@@ -1096,6 +1096,12 @@ html[data-theme='dark'] .initiative-wizard__quarter-row small {
   opacity: 0.6;
 }
 
+.post-detail__back-btn-arrow {
+  font-size: 18px;
+  line-height: 1;
+  display: inline-block;
+}
+
 .post-detail__content h1 {
   font-size: 20px;
   font-weight: 700;
