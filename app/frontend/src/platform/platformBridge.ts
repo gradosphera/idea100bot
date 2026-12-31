@@ -271,25 +271,28 @@ export function parseDeepLink(startParam: string | undefined): number | null {
 function getBackButton(): WebAppBackButton | undefined {
   const tg = window.Telegram?.WebApp
   if (tg) {
-    if (tg.BackButton) return tg.BackButton as unknown as WebAppBackButton
+    // Старый API: showBackButton/hideBackButton — принудительно показывает кнопку "назад"
     if (typeof (tg as any).showBackButton === 'function') return tg as unknown as WebAppBackButton
+    // Новый API (Mini Apps v6.1+): tg.BackButton
+    if (tg.BackButton) return tg.BackButton as unknown as WebAppBackButton
   }
   const wb = window.WebApp
   if (wb) {
-    if ((wb as any).BackButton) return (wb as any).BackButton as unknown as WebAppBackButton
+    // MAX: showBackButton/hideBackButton или BackButton объект
     if (typeof (wb as any).showBackButton === 'function') return wb as unknown as WebAppBackButton
+    if ((wb as any).BackButton) return (wb as any).BackButton as unknown as WebAppBackButton
   }
   return undefined
 }
 
 function getBackButtonObject(): object | undefined {
   if (window.Telegram?.WebApp) {
-    if ((window.Telegram.WebApp as any).BackButton) return window.Telegram.WebApp
     if (typeof (window.Telegram.WebApp as any).showBackButton === 'function') return window.Telegram.WebApp
+    if ((window.Telegram.WebApp as any).BackButton) return window.Telegram.WebApp
   }
   if (window.WebApp) {
-    if ((window.WebApp as any).BackButton) return window.WebApp
     if (typeof (window.WebApp as any).showBackButton === 'function') return window.WebApp
+    if ((window.WebApp as any).BackButton) return window.WebApp
   }
   return undefined
 }
@@ -298,27 +301,28 @@ export const backButton = {
   show(): void {
     const tg = window.Telegram?.WebApp
     if (tg) {
+      // Старый API — принудительно показывает кнопку "назад"
+      if (typeof (tg as any).showBackButton === 'function') { (tg as any).showBackButton(); return }
       if (tg.BackButton) tg.BackButton.show?.()
-      else if (typeof (tg as any).showBackButton === 'function') (tg as any).showBackButton()
       return
     }
     const wb = window.WebApp
     if (wb) {
-      if ((wb as any).BackButton) (wb as any).BackButton.show?.()
-      else if (typeof (wb as any).showBackButton === 'function') (wb as any).showBackButton()
+      if (typeof (wb as any).showBackButton === 'function') (wb as any).showBackButton()
+      else if ((wb as any).BackButton) (wb as any).BackButton.show?.()
     }
   },
   hide(): void {
     const tg = window.Telegram?.WebApp
     if (tg) {
+      if (typeof (tg as any).hideBackButton === 'function') { (tg as any).hideBackButton(); return }
       if (tg.BackButton) tg.BackButton.hide?.()
-      else if (typeof (tg as any).hideBackButton === 'function') (tg as any).hideBackButton()
       return
     }
     const wb = window.WebApp
     if (wb) {
-      if ((wb as any).BackButton) (wb as any).BackButton.hide?.()
-      else if (typeof (wb as any).hideBackButton === 'function') (wb as any).hideBackButton()
+      if (typeof (wb as any).hideBackButton === 'function') (wb as any).hideBackButton()
+      else if ((wb as any).BackButton) (wb as any).BackButton.hide?.()
     }
   },
   onClick(cb: () => void): void {
