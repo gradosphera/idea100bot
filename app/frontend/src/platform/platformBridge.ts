@@ -267,32 +267,48 @@ export function parseDeepLink(startParam: string | undefined): number | null {
 // ---------- BackButton ----------
 
 function getBackButton(): WebAppBackButton | undefined {
-  // Проверяем SDK напрямую, без кэшированной платформы
-  // Telegram SDK может инициализироваться асинхронно
-  if (window.Telegram?.WebApp?.BackButton) return window.Telegram.WebApp.BackButton
-  if (window.WebApp?.BackButton) return window.WebApp.BackButton
+  // Telegram SDK: BackButton — это метод, а не свойство
+  // Используем showBackButton() / hideBackButton() / onClick / offClick
+  const tg = window.Telegram?.WebApp
+  if (tg && typeof (tg as any).showBackButton === 'function') return tg as unknown as WebAppBackButton
+  const wb = window.WebApp
+  if (wb && typeof (wb as any).showBackButton === 'function') return wb as unknown as WebAppBackButton
   return undefined
 }
 
 function getBackButtonObject(): object | undefined {
-  // Проверяем наличие самого объекта BackButton
-  if (window.Telegram?.WebApp?.BackButton) return window.Telegram.WebApp.BackButton
-  if (window.WebApp?.BackButton) return window.WebApp.BackButton
+  // Telegram SDK: BackButton — это метод, а не свойство
+  if (window.Telegram?.WebApp && typeof (window.Telegram.WebApp as any).showBackButton === 'function') return window.Telegram.WebApp
+  if (window.WebApp && typeof (window.WebApp as any).showBackButton === 'function') return window.WebApp
   return undefined
 }
 
 export const backButton = {
   show(): void {
-    getBackButton()?.show?.()
+    const btn = getBackButton()
+    if (!btn) return
+    // Telegram WebApp: showBackButton() / hideBackButton()
+    if (typeof (btn as any).showBackButton === 'function') (btn as any).showBackButton()
+    else btn.show?.()
   },
   hide(): void {
-    getBackButton()?.hide?.()
+    const btn = getBackButton()
+    if (!btn) return
+    // Telegram WebApp: showBackButton() / hideBackButton()
+    if (typeof (btn as any).hideBackButton === 'function') (btn as any).hideBackButton()
+    else btn.hide?.()
   },
   onClick(cb: () => void): void {
-    getBackButton()?.onClick(cb)
+    const btn = getBackButton()
+    if (!btn) return
+    // Telegram WebApp: onClick / offClick на самом WebApp
+    if (typeof (btn as any).onClick === 'function') (btn as any).onClick(cb)
   },
   offClick(cb: () => void): void {
-    getBackButton()?.offClick(cb)
+    const btn = getBackButton()
+    if (!btn) return
+    // Telegram WebApp: onClick / offClick на самом WebApp
+    if (typeof (btn as any).offClick === 'function') (btn as any).offClick(cb)
   },
   get visible(): boolean {
     const btn = getBackButton()
