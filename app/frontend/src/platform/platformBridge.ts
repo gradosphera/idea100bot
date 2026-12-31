@@ -268,138 +268,91 @@ export function parseDeepLink(startParam: string | undefined): number | null {
 
 // ---------- BackButton ----------
 
-/**
- * Определяет, загружен ли реальный Telegram WebApp SDK
- * (а не stub из webAppStubs.ts).
- */
-function hasTelegramInitData(): boolean {
+function getBackButton(): WebAppBackButton | undefined {
   const tg = window.Telegram?.WebApp
-  if (!tg) return false
-  if (tg.initData && tg.initData.length > 0) return true
-  if (tg.initDataUnsafe?.user?.id) return true
-  return false
-}
-
-/**
- * Ждёт полной загрузки Telegram SDK (BackButton доступен).
- * Telegram SDK загружается асинхронно — initData появляется раньше BackButton.
- * Возвращает undefined если это не Telegram (MAX/web).
- */
-function getTelegramBackButton(): WebAppBackButton | undefined {
-  const tg = window.Telegram?.WebApp
-  if (!tg || !hasTelegramInitData()) return undefined
-
-  // Новый API (Mini Apps v6.1+): tg.BackButton
-  if (tg.BackButton) return tg.BackButton as unknown as WebAppBackButton
-  // Старый API: showBackButton/hideBackButton + onEvent('backButtonClicked')
-  if (typeof (tg as any).showBackButton === 'function') {
-    if (!tg._mtongaBackButton) {
-      const handlers: Array<() => void> = []
-      tg._mtongaBackButton = {
-        show() { (tg as any).showBackButton?.() },
-        hide() { (tg as any).hideBackButton?.() },
-        onClick(cb: () => void) {
-          handlers.push(cb)
-          tg.onEvent?.('backButtonClicked', cb)
-        },
-        offClick(cb: () => void) {
-          const idx = handlers.indexOf(cb)
-          if (idx !== -1) handlers.splice(idx, 1)
-          tg.offEvent?.('backButtonClicked', cb)
-        },
-        get visible() { return false },
-      } as unknown as WebAppBackButton
-    }
-    return tg._mtongaBackButton
+  if (tg) {
+    if (tg.BackButton) return tg.BackButton as unknown as WebAppBackButton
+    if (typeof (tg as any).showBackButton === 'function') return tg as unknown as WebAppBackButton
+  }
+  const wb = window.WebApp
+  if (wb) {
+    if ((wb as any).BackButton) return (wb as any).BackButton as unknown as WebAppBackButton
+    if (typeof (wb as any).showBackButton === 'function') return wb as unknown as WebAppBackButton
   }
   return undefined
 }
 
-type BackButtonHandler = () => void
-
-interface BackButtonApi extends WebAppBackButton {
-  onClick(cb: BackButtonHandler): (() => void) | void
-}
-
-// true когда платформа определена (Telegram ждёт SDK, MAX/web сразу готов)
-let backButtonReady = false
-
-function getBackButton(): BackButtonApi | undefined {
-  // Telegram — ждём готовности SDK (polling 50ms, 5s timeout)
-  if (!backButtonReady) {
-    const tgBtn = getTelegramBackButton()
-    if (tgBtn) {
-      backButtonReady = true
-      return tgBtn as unknown as BackButtonApi
-    }
-    // Если это MAX — webAppStubs создаст window.WebApp.BackButton синхронно
-    const wb = window.WebApp
-    if (wb && (wb as any).BackButton) {
-      backButtonReady = true
-      return (wb as any).BackButton as unknown as BackButtonApi
-    }
-    // Если это MAX со старым API
-    if (wb && typeof (wb as any).showBackButton === 'function') {
-      if (!(wb as any)._mtongaBackButton) {
-        ;(wb as any)._mtongaBackButton = {
-          show() { (wb as any).showBackButton?.() },
-          hide() { (wb as any).hideBackButton?.() },
-          onClick(cb: () => void) { (wb as any).onClick?.(cb) },
-          offClick(cb: () => void) { (wb as any).offClick?.(cb) },
-          get visible() { return false },
-        } as unknown as BackButtonApi
-      }
-      backButtonReady = true
-      return (wb as any)._mtongaBackButton as BackButtonApi
-    }
-    // Telegram SDK ещё не готов — вернём undefined, retry будет
-    return undefined
+function getBackButtonObject(): object | undefined {
+  if (window.Telegram?.WebApp) {
+    if ((window.Telegram.WebApp as any).BackButton) return window.Telegram.WebApp
+    if (typeof (window.Telegram.WebApp as any).showBackButton === 'function') return window.Telegram.WebApp
   }
-
-  // Telegram (если уже готов)
-  const tgBtn = getTelegramBackButton()
-  if (tgBtn) return tgBtn as unknown as BackButtonApi
-
-  // MAX WebApp (fallback)
-  const wb = window.WebApp
-  if (wb) {
-    if ((wb as any).BackButton) return (wb as any).BackButton as unknown as BackButtonApi
-    if (typeof (wb as any).showBackButton === 'function') {
-      if (!(wb as any)._mtongaBackButton) {
-        ;(wb as any)._mtongaBackButton = {
-          show() { (wb as any).showBackButton?.() },
-          hide() { (wb as any).hideBackButton?.() },
-          onClick(cb: () => void) { (wb as any).onClick?.(cb) },
-          offClick(cb: () => void) { (wb as any).offClick?.(cb) },
-          get visible() { return false },
-        } as unknown as BackButtonApi
-      }
-      return (wb as any)._mtongaBackButton as BackButtonApi
-    }
+  if (window.WebApp) {
+    if ((window.WebApp as any).BackButton) return window.WebApp
+    if (typeof (window.WebApp as any).showBackButton === 'function') return window.WebApp
   }
-
   return undefined
 }
 
 export const backButton = {
   show(): void {
-    getBackButton()?.show?.()
+    const tg = window.Telegram?.WebApp
+    if (tg) {
+      if (tg.BackButton) tg.BackButton.show?.()
+      else if (typeof (tg as any).showBackButton === 'function') (tg as any).showBackButton()
+      return
+    }
+    const wb = window.WebApp
+    if (wb) {
+      if ((wb as any).BackButton) (wb as any).BackButton.show?.()
+      else if (typeof (wb as any).showBackButton === 'function') (wb as any).showBackButton()
+    }
   },
   hide(): void {
-    getBackButton()?.hide?.()
+    const tg = window.Telegram?.WebApp
+    if (tg) {
+      if (tg.BackButton) tg.BackButton.hide?.()
+      else if (typeof (tg as any).hideBackButton === 'function') (tg as any).hideBackButton()
+      return
+    }
+    const wb = window.WebApp
+    if (wb) {
+      if ((wb as any).BackButton) (wb as any).BackButton.hide?.()
+      else if (typeof (wb as any).hideBackButton === 'function') (wb as any).hideBackButton()
+    }
   },
-  onClick(cb: BackButtonHandler): void {
-    getBackButton()?.onClick?.(cb)
+  onClick(cb: () => void): void {
+    const tg = window.Telegram?.WebApp
+    if (tg) {
+      if (tg.BackButton) tg.BackButton.onClick?.(cb)
+      else if (typeof (tg as any).onClick === 'function') (tg as any).onClick(cb)
+      return
+    }
+    const wb = window.WebApp
+    if (wb) {
+      if ((wb as any).BackButton) (wb as any).BackButton.onClick?.(cb)
+      else if (typeof (wb as any).onClick === 'function') (wb as any).onClick(cb)
+    }
   },
-  offClick(cb: BackButtonHandler): void {
-    getBackButton()?.offClick?.(cb)
+  offClick(cb: () => void): void {
+    const tg = window.Telegram?.WebApp
+    if (tg) {
+      if (tg.BackButton) tg.BackButton.offClick?.(cb)
+      else if (typeof (tg as any).offClick === 'function') (tg as any).offClick(cb)
+      return
+    }
+    const wb = window.WebApp
+    if (wb) {
+      if ((wb as any).BackButton) (wb as any).BackButton.offClick?.(cb)
+      else if (typeof (wb as any).offClick === 'function') (wb as any).offClick(cb)
+    }
   },
   get visible(): boolean {
     const btn = getBackButton()
     return btn?.visible ?? false
   },
   get exists(): boolean {
-    return getBackButton() !== undefined
+    return getBackButtonObject() !== undefined
   },
 }
 

@@ -61,24 +61,17 @@ export function InitiativeDetail({
   useEffect(() => {
     document.documentElement.classList.add('modal-open')
 
-    // Подписываемся на системный BackButton (Telegram ждёт SDK асинхронно,
-    // MAX готов сразу). Retry с задержкой на случай Telegram SDK.
-    let cancelled = false
-    const trySubscribe = () => {
-      if (cancelled) return
-      if (backButton.exists) {
-        backButton.onClick(onClose)
-        return
-      }
-      // Telegram SDK ещё не готов — retry
-      setTimeout(trySubscribe, 100)
-    }
-    setTimeout(trySubscribe, 100)
+    // Подписываемся на системный BackButton
+    try {
+      backButton.show()
+      backButton.onClick(onClose)
+    } catch { /* BackButton not supported */ }
 
     return () => {
-      cancelled = true
+      document.documentElement.classList.remove('modal-open')
       try {
         backButton.offClick(onClose)
+        backButton.hide()
       } catch { /* ignore */ }
     }
   }, [])
