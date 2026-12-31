@@ -57,24 +57,30 @@ export function InitiativeDetail({
   const pointerStartX = useRef(0)
   const pointerStartY = useRef(0)
   const swiping = useRef(false)
-  const backBtnHandler = useRef<(() => void) | null>(null)
 
   useEffect(() => {
     document.documentElement.classList.add('modal-open')
 
-    // Подписываемся на системный BackButton Telegram (ждём готовности SDK)
+    // Подписываемся на системный BackButton (Telegram ждёт SDK асинхронно,
+    // MAX готов сразу). Retry с задержкой на случай Telegram SDK.
+    let cancelled = false
     const trySubscribe = () => {
-      const btn = backButton
-      if (!btn.exists) {
-        // Retry a few times — SDK loads async
-        setTimeout(trySubscribe, 100)
+      if (cancelled) return
+      if (backButton.exists) {
+        backButton.onClick(onClose)
         return
       }
-      backBtnHandler.current = onClose
-      btn.onClick(onClose)
+      // Telegram SDK ещё не готов — retry
+      setTimeout(trySubscribe, 100)
     }
-    // Start after a short delay to let Telegram SDK initialize
-    setTimeout(trySubscribe, 200)
+    setTimeout(trySubscribe, 100)
+
+    return () => {
+      cancelled = true
+      try {
+        backButton.offClick(onClose)
+      } catch { /* ignore */ }
+    }
   }, [])
 
   // Swipe left / pull from left edge to go back
@@ -101,11 +107,6 @@ export function InitiativeDetail({
     return () => {
       document.removeEventListener('pointerdown', handlePointerDown)
       document.removeEventListener('pointerup', handlePointerUp)
-      // Unsubscribe from Telegram BackButton
-      if (backBtnHandler.current) {
-        backButton.offClick(onClose)
-        backBtnHandler.current = null
-      }
     }
   }, [onClose])
 
