@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Typography } from '@maxhub/max-ui'
-import type { AuthResponse, SupabaseUser } from '../../supabase/types'
-import { TonWalletSection } from './TonWalletSection'
+import type { AuthResponse } from '../../supabase/types'
 import { Avatar } from '../../components/Avatar'
 import './ProfilePage.css'
 
@@ -57,12 +56,6 @@ export function ProfilePage({
           <span className="nav-row__chevron">›</span>
         </div>
       </section>
-
-      <TonWalletSection
-        userId={user.user_id}
-        user={user as unknown as SupabaseUser}
-        onWalletConnected={() => {}}
-      />
 
       <section className="section-card profile__links">
         <div className="nav-row nav-row--link" onClick={() => setTermsOpen(true)}>

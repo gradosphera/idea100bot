@@ -3,7 +3,6 @@ import './platform/webAppStubs'
 
 import { MaxUI } from '@maxhub/max-ui'
 import type { AuthResponse } from './supabase/types'
-import { TonConnectUIProvider } from './ton/TonProvider'
 import { createRoot } from 'react-dom/client'
 import './styles.css'
 import './features/entry/EntryScreen.css'
@@ -33,9 +32,9 @@ window.addEventListener('message', (event) => {
       addLog('step', '[render] switching to App')
       root.render(
         <MaxUI>
-          <TonConnectUIProvider>
+          
             <App session={authResult} />
-          </TonConnectUIProvider>
+          
         </MaxUI>,
       )
     })
@@ -66,9 +65,9 @@ async function init() {
   // Показываем loading-экран сразу (не чёрный/белый экран)
   root.render(
     <MaxUI>
-      <TonConnectUIProvider>
+      
         <LoadingScreen timeout={30000} />
-      </TonConnectUIProvider>
+      
     </MaxUI>,
   )
 
@@ -93,9 +92,9 @@ async function init() {
       addLog('step', '[render] switching to App')
       root.render(
         <MaxUI>
-          <TonConnectUIProvider>
+          
             <App session={mockUser} />
-          </TonConnectUIProvider>
+          
         </MaxUI>,
       )
     })
@@ -108,9 +107,9 @@ async function init() {
     void import('./features/entry/EntryScreen').then(({ EntryScreen }) => {
       root.render(
         <MaxUI>
-          <TonConnectUIProvider>
+          
             <EntryScreen />
-          </TonConnectUIProvider>
+          
         </MaxUI>,
       )
     })
@@ -173,9 +172,9 @@ async function init() {
         addLog('step', '[render] switching to App')
         root.render(
           <MaxUI>
-            <TonConnectUIProvider>
+            
               <App session={authResult} />
-            </TonConnectUIProvider>
+            
           </MaxUI>,
         )
       })
@@ -192,9 +191,9 @@ async function init() {
     void import('./features/entry/EntryScreen').then(({ EntryScreen }) => {
       root.render(
         <MaxUI>
-          <TonConnectUIProvider>
+          
             <EntryScreen />
-          </TonConnectUIProvider>
+          
         </MaxUI>,
       )
     })
@@ -210,11 +209,58 @@ async function init() {
   addLog('info', `[auth] platform: ${platform}, endpoint: ${endpoint}`)
 
   if (platform === 'max') {
-    addLog('info', '[auth] MAX platform — using redirect auth via window.location')
-    const redirectUrl = `${supabaseProxyUrl}/api/auth-miniapp?initData=${encodeURIComponent(initData)}&platform=${platform}&callback=${encodeURIComponent(currentUrl)}`
-    addLog('info', `[auth] redirecting to: ${redirectUrl}`)
-    // Use window.location.href — openLink opens external tab, not current WebView
-    window.location.href = redirectUrl
+    addLog('info', '[auth] MAX platform — using iframe form submit')
+    // Use iframe form submit (same as Telegram fallback) — more reliable than redirect
+    const iframe = document.createElement('iframe')
+    iframe.style.display = 'none'
+    document.body.appendChild(iframe)
+
+    const form = document.createElement('form')
+    form.action = `${supabaseProxyUrl}/api/auth-miniapp`
+    form.method = 'POST'
+    form.style.display = 'none'
+
+    const initDataField = document.createElement('input')
+    initDataField.type = 'hidden'
+    initDataField.name = 'initData'
+    initDataField.value = initData
+    form.appendChild(initDataField)
+
+    const platformField = document.createElement('input')
+    platformField.type = 'hidden'
+    platformField.name = 'platform'
+    platformField.value = platform
+
+    const callbackField = document.createElement('input')
+    callbackField.type = 'hidden'
+    callbackField.name = 'callback'
+    callbackField.value = currentUrl
+    form.appendChild(callbackField)
+
+    document.body.appendChild(form)
+    addLog('info', '[auth] submitting iframe form for MAX...')
+    form.submit()
+
+    const handleMessage = (event: MessageEvent) => {
+      if (event.data?.type === 'auth_result') {
+        authResolved = true
+        addLog('info', '[auth] received postMessage from MAX iframe')
+        const authResult: AuthResponse = event.data.data
+        addLog('step', `[auth] success: user_id=${authResult.user_id}`)
+        window.removeEventListener('message', handleMessage)
+
+        void import('./app/App').then(({ App }) => {
+          addLog('step', '[render] switching to App')
+          root.render(
+            <MaxUI>
+              <App session={authResult} />
+            </MaxUI>,
+          )
+        })
+      }
+    }
+
+    window.addEventListener('message', handleMessage)
     return
   }
 
@@ -247,9 +293,9 @@ async function init() {
       addLog('step', '[render] switching to App')
       root.render(
         <MaxUI>
-          <TonConnectUIProvider>
+          
             <App session={authResult} />
-          </TonConnectUIProvider>
+          
         </MaxUI>,
       )
     })
@@ -305,9 +351,9 @@ async function init() {
         addLog('step', '[render] switching to App')
         root.render(
           <MaxUI>
-            <TonConnectUIProvider>
+            
               <App session={authResult} />
-            </TonConnectUIProvider>
+            
           </MaxUI>,
         )
       })
@@ -324,9 +370,9 @@ const initTimeout = setTimeout(() => {
   void import('./features/entry/EntryScreen').then(({ EntryScreen }) => {
     root.render(
       <MaxUI>
-        <TonConnectUIProvider>
+        
           <EntryScreen />
-        </TonConnectUIProvider>
+        
       </MaxUI>,
     )
   })
