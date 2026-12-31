@@ -55,6 +55,8 @@ export function InitiativeDetail({
 
 
   const backBtnCleanupRef = useRef<(() => void) | undefined>(undefined)
+  const touchStartX = useRef(0)
+  const touchStartY = useRef(0)
 
   useEffect(() => {
     document.documentElement.classList.add('modal-open')
@@ -76,6 +78,28 @@ export function InitiativeDetail({
       } catch {
         // BackButton not supported
       }
+    }
+  }, [onClose])
+
+  // Swipe left to go back
+  useEffect(() => {
+    const handleTouchStart = (e: TouchEvent) => {
+      touchStartX.current = e.touches[0].clientX
+      touchStartY.current = e.touches[0].clientY
+    }
+    const handleTouchEnd = (e: TouchEvent) => {
+      const dx = e.changedTouches[0].clientX - touchStartX.current
+      const dy = Math.abs(e.changedTouches[0].clientY - touchStartY.current)
+      // Only horizontal swipe, threshold 80px, minimal vertical movement
+      if (dx > 80 && dy < 50) {
+        onClose()
+      }
+    }
+    document.addEventListener('touchstart', handleTouchStart, { passive: true })
+    document.addEventListener('touchend', handleTouchEnd, { passive: true })
+    return () => {
+      document.removeEventListener('touchstart', handleTouchStart)
+      document.removeEventListener('touchend', handleTouchEnd)
     }
   }, [onClose])
 
@@ -205,6 +229,12 @@ export function InitiativeDetail({
   return (
     <div className="post-detail">
       <div className="post-detail__scroll">
+        <div className="post-detail__header">
+          <button type="button" className="post-detail__back-btn" onClick={onClose} aria-label="Назад">
+            <TelegramIcon name="arrow-left" />
+            Назад
+          </button>
+        </div>
         <div className="post-detail__content">
           <h1>{initiative.title}</h1>
 
