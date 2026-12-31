@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getInitiative, toggleVote, type Initiative, type InitiativeComment, type InitiativeModeratorStatus } from '../../supabase/initiatives'
 import type { AuthResponse } from '../../supabase/types'
-import { haptic, sharePost } from '../../platform/platformBridge'
+import { haptic, sharePost, backButton } from '../../platform/platformBridge'
 import { CommentCard } from './CommentCard'
 import { CommentComposer } from './CommentComposer'
 import { getTrackLabel, getTrackIcon, getTrackColor, quarterToRange } from '../../config/tracks'
@@ -57,9 +57,24 @@ export function InitiativeDetail({
   const pointerStartX = useRef(0)
   const pointerStartY = useRef(0)
   const swiping = useRef(false)
+  const backBtnHandler = useRef<(() => void) | null>(null)
 
   useEffect(() => {
     document.documentElement.classList.add('modal-open')
+
+    // Подписываемся на системный BackButton Telegram (ждём готовности SDK)
+    const trySubscribe = () => {
+      const btn = backButton
+      if (!btn.exists) {
+        // Retry a few times — SDK loads async
+        setTimeout(trySubscribe, 100)
+        return
+      }
+      backBtnHandler.current = onClose
+      btn.onClick(onClose)
+    }
+    // Start after a short delay to let Telegram SDK initialize
+    setTimeout(trySubscribe, 200)
   }, [])
 
   // Swipe left / pull from left edge to go back
@@ -86,6 +101,11 @@ export function InitiativeDetail({
     return () => {
       document.removeEventListener('pointerdown', handlePointerDown)
       document.removeEventListener('pointerup', handlePointerUp)
+      // Unsubscribe from Telegram BackButton
+      if (backBtnHandler.current) {
+        backButton.offClick(onClose)
+        backBtnHandler.current = null
+      }
     }
   }, [onClose])
 

@@ -272,16 +272,47 @@ export function parseDeepLink(startParam: string | undefined): number | null {
  * Определяет, загружен ли реальный Telegram WebApp SDK
  * (а не stub из webAppStubs.ts).
  */
-function isRealTelegramSdk(): boolean {
+function hasTelegramInitData(): boolean {
   const tg = window.Telegram?.WebApp
   if (!tg) return false
-  // Реальный SDK имеет initData (передаётся через URL клиентом Telegram)
   if (tg.initData && tg.initData.length > 0) return true
-  // Или initDataUnsafe с реальными данными
   if (tg.initDataUnsafe?.user?.id) return true
-  // Или initDataUnsafe с realData (inline mode)
-  if ((tg as any).realData) return true
   return false
+}
+
+/**
+ * Ждёт полной загрузки Telegram SDK (BackButton доступен).
+ * Telegram SDK загружается асинхронно — initData появляется раньше BackButton.
+ * Возвращает undefined если это не Telegram (MAX/web).
+ */
+function getTelegramBackButton(): WebAppBackButton | undefined {
+  const tg = window.Telegram?.WebApp
+  if (!tg || !hasTelegramInitData()) return undefined
+
+  // Новый API (Mini Apps v6.1+): tg.BackButton
+  if (tg.BackButton) return tg.BackButton as unknown as WebAppBackButton
+  // Старый API: showBackButton/hideBackButton + onEvent('backButtonClicked')
+  if (typeof (tg as any).showBackButton === 'function') {
+    if (!tg._mtongaBackButton) {
+      const handlers: Array<() => void> = []
+      tg._mtongaBackButton = {
+        show() { (tg as any).showBackButton?.() },
+        hide() { (tg as any).hideBackButton?.() },
+        onClick(cb: () => void) {
+          handlers.push(cb)
+          tg.onEvent?.('backButtonClicked', cb)
+        },
+        offClick(cb: () => void) {
+          const idx = handlers.indexOf(cb)
+          if (idx !== -1) handlers.splice(idx, 1)
+          tg.offEvent?.('backButtonClicked', cb)
+        },
+        get visible() { return false },
+      } as unknown as WebAppBackButton
+    }
+    return tg._mtongaBackButton
+  }
+  return undefined
 }
 
 type BackButtonHandler = () => void
@@ -290,33 +321,40 @@ interface BackButtonApi extends WebAppBackButton {
   onClick(cb: BackButtonHandler): (() => void) | void
 }
 
+let telegramBackButtonReady = false
+let telegramBackButtonPromise: Promise<WebAppBackButton | undefined> | null = null
+
 function getBackButton(): BackButtonApi | undefined {
-  // Telegram: используем нативный Telegram WebApp SDK
-  const tg = window.Telegram?.WebApp
-  if (tg && isRealTelegramSdk()) {
-    // Новый API (Mini Apps v6.1+): tg.BackButton
-    if (tg.BackButton) return tg.BackButton as unknown as BackButtonApi
-    // Старый API: showBackButton/hideBackButton + onEvent('backButtonClicked')
-    if (typeof (tg as any).showBackButton === 'function') {
-      if (!tg._mtongaBackButton) {
-        const handlers: Array<BackButtonHandler> = []
-        tg._mtongaBackButton = {
-          show() { (tg as any).showBackButton?.() },
-          hide() { (tg as any).hideBackButton?.() },
-          onClick(cb: BackButtonHandler) {
-            handlers.push(cb)
-            tg.onEvent?.('backButtonClicked', cb)
-          },
-          offClick(cb: BackButtonHandler) {
-            const idx = handlers.indexOf(cb)
-            if (idx !== -1) handlers.splice(idx, 1)
-            tg.offEvent?.('backButtonClicked', cb)
-          },
-          get visible() { return false },
-        } as unknown as BackButtonApi
-      }
-      return tg._mtongaBackButton as BackButtonApi
+  // Telegram — ждём готовности SDK
+  if (!telegramBackButtonReady) {
+    if (!telegramBackButtonPromise) {
+      telegramBackButtonPromise = new Promise<WebAppBackButton | undefined>((resolve) => {
+        let attempts = 0
+        const maxAttempts = 100 // 5 секунд
+        const check = () => {
+          const btn = getTelegramBackButton()
+          if (btn) {
+            telegramBackButtonReady = true
+            resolve(btn)
+          } else if (attempts >= maxAttempts) {
+            // Timeout — fallback to MAX/web
+            telegramBackButtonReady = true
+            resolve(undefined)
+          } else {
+            attempts++
+            setTimeout(check, 50)
+          }
+        }
+        check()
+      })
     }
+    // Не ждём синхронно — пробуем fallback
+  }
+
+  // Telegram (если уже готов)
+  if (telegramBackButtonReady) {
+    const tgBtn = getTelegramBackButton()
+    if (tgBtn) return tgBtn as unknown as BackButtonApi
   }
 
   // MAX WebApp
