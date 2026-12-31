@@ -57,7 +57,6 @@ export function InitiativeDetail({
   const pointerStartX = useRef(0)
   const pointerStartY = useRef(0)
   const swiping = useRef(false)
-  const backSubscribed = useRef(false)
 
   useEffect(() => {
     document.documentElement.classList.add('modal-open')
@@ -65,19 +64,30 @@ export function InitiativeDetail({
     // Telegram SDK загружается асинхронно — retry пока postEvent/onEvent не доступны
     let cancelled = false
     const subscribe = () => {
-      if (cancelled || backSubscribed.current) return
+      if (cancelled) return
+
       const tg = window.Telegram?.WebApp
-      if (!tg) return
-      if (typeof (tg as any).postEvent !== 'function') {
-        setTimeout(subscribe, 100)
+      if (tg && typeof (tg as any).postEvent === 'function') {
+        // Telegram SDK готов
+        try {
+          backButton.show()
+          backButton.onClick(onClose)
+        } catch { /* ignore */ }
         return
       }
-      // SDK готов — подписываемся
-      backSubscribed.current = true
-      try {
-        backButton.show()
-        backButton.onClick(onClose)
-      } catch { /* ignore */ }
+
+      // MAX SDK загружается синхронно — проверяем сразу
+      const wb = window.WebApp
+      if (wb && (typeof (wb as any).showBackButton === 'function' || (wb as any).BackButton)) {
+        try {
+          backButton.show()
+          backButton.onClick(onClose)
+        } catch { /* ignore */ }
+        return
+      }
+
+      // Telegram SDK ещё не готов — retry
+      setTimeout(subscribe, 100)
     }
     setTimeout(subscribe, 50)
 
