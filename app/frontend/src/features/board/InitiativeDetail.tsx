@@ -61,38 +61,13 @@ export function InitiativeDetail({
   useEffect(() => {
     document.documentElement.classList.add('modal-open')
 
-    // Telegram SDK загружается асинхронно — retry пока postEvent/onEvent не доступны
-    let cancelled = false
-    const subscribe = () => {
-      if (cancelled) return
-
-      const tg = window.Telegram?.WebApp
-      if (tg && typeof (tg as any).postEvent === 'function') {
-        // Telegram SDK готов
-        try {
-          backButton.show()
-          backButton.onClick(onClose)
-        } catch { /* ignore */ }
-        return
-      }
-
-      // MAX SDK загружается синхронно — проверяем сразу
-      const wb = window.WebApp
-      if (wb && (typeof (wb as any).showBackButton === 'function' || (wb as any).BackButton)) {
-        try {
-          backButton.show()
-          backButton.onClick(onClose)
-        } catch { /* ignore */ }
-        return
-      }
-
-      // Telegram SDK ещё не готов — retry
-      setTimeout(subscribe, 100)
-    }
-    setTimeout(subscribe, 50)
+    // Подписываемся на системный BackButton
+    try {
+      backButton.show()
+      backButton.onClick(onClose)
+    } catch { /* BackButton not supported */ }
 
     return () => {
-      cancelled = true
       document.documentElement.classList.remove('modal-open')
       try {
         backButton.offClick(onClose)
